@@ -1,0 +1,129 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+async function expectNoHorizontalOverflow(page: Page) {
+  const dimensions = await page.evaluate(() => ({
+    content: document.documentElement.scrollWidth,
+    viewport: document.documentElement.clientWidth,
+  }));
+  expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport + 1);
+}
+
+test('a visitor must sign up before accessing a service', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Explore airtime' }).click();
+  await expect(page).toHaveURL(/\/signup\?next=/);
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Sign up' })).toHaveAttribute(
+    'data-destination',
+    '/app/services/airtime',
+  );
+});
+
+test('signup, OTP verification, and the intended airtime route work as one journey', async ({ page }) => {
+  const user = { id: 'usr_new', fullName: 'Adebayo Okafor', email: 'adebayo@example.com', avatarInitials: 'AO', referralCode: 'ADEBAYO', role: 'user' };
+  const requests: string[] = [];
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    requests.push(`${request.method()} ${path}`);
+    const responses: Record<string, unknown> = {
+      'POST /api/v1/auth/signup': { user },
+      'POST /api/v1/auth/verify-otp': { user, token: 'verified-e2e-token' },
+      'GET /api/v1/services': [{ id: 'airtime', name: 'Airtime' }],
+      'GET /api/v1/services/networks': [{ id: 'mtn', name: 'MTN' }],
+      'GET /api/v1/wallet': { ngn: { balanceKobo: 100000 }, crypto: [] },
+      'GET /api/v1/notifications/unread-count': { count: 0 },
+    };
+    const body = responses[`${request.method()} ${path}`];
+    await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Missing fixture' } }) });
+  });
+
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Explore airtime' }).click();
+  await page.getByLabel('Full name').fill('Adebayo Okafor');
+  await page.getByLabel('Email address').fill('adebayo@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('password123');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByLabel('6-digit code').fill('123456');
+
+  await expect(page).toHaveURL('http://127.0.0.1:4173/app/services/airtime');
+  await expect(page.getByRole('heading', { name: 'Buy airtime' })).toBeVisible();
+  await expect(page.getByLabel('Network')).toHaveValue('mtn');
+  expect(requests).toEqual(expect.arrayContaining([
+    'POST /api/v1/auth/signup',
+    'POST /api/v1/auth/verify-otp',
+    'GET /api/v1/services/networks',
+    'GET /api/v1/wallet',
+  ]));
+});
+
+test('legal and support information is publicly accessible', async ({ page }) => {
+  await page.goto('/terms');
+  await expect(page.getByRole('heading', { name: 'Terms of Use', exact: true })).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('eligible');
+  await page.goto('/privacy');
+  await expect(page.getByRole('heading', { name: /Privacy/ }).first()).toBeVisible();
+  await expect(page.getByRole('main')).toContainText('BVN');
+  await page.goto('/support');
+  await expect(page.getByRole('link', { name: /support@danirukexchange\.com/ }).first()).toHaveAttribute('href', /mailto:/);
+});
+
+test('direct product URLs require authentication without losing their destination', async ({ page }) => {
+  await page.goto('/app/kyc');
+  await expect(page.getByRole('heading', { name: 'Good to see you again' })).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Log in' })).toHaveAttribute('data-destination', '/app/kyc');
+});
+
+test('public pages fit mobile and desktop viewports', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /turn gift cards into naira/i })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expectNoHorizontalOverflow(page);
+  await page.goto('/services');
+  await expect(page.getByRole('heading', { name: 'Everyday money, one calm place.' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+});
+
+test('a restored session renders live API resources on the dashboard', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('daniruk.session', 'e2e-token'));
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/auth/me') {
+      expect(route.request().headers().authorization).toBe('Bearer e2e-token');
+    }
+    const resources: Record<string, unknown> = {
+      '/api/v1/auth/me': { user: { id: 'usr_e2e', fullName: 'Adebayo Okafor', email: 'adebayo@example.com', avatarInitials: 'AO', referralCode: 'ADEBAYO', role: 'user' } },
+      '/api/v1/wallet': { ngn: { balanceKobo: 34820000 }, crypto: [] },
+      '/api/v1/transactions': [{ id: 'txn_e2e', type: 'trade', title: 'Apple Gift Card', amountKobo: 7125000, currency: 'NGN', status: 'successful', reference: 'DNR-284910', createdAt: new Date().toISOString() }],
+      '/api/v1/notifications': [],
+      '/api/v1/notifications/unread-count': { count: 0 },
+      '/api/v1/services': [{ id: 'airtime', name: 'Airtime' }, { id: 'data', name: 'Data' }],
+    };
+    const body = resources[path];
+    await route.fulfill({
+      status: body === undefined ? 404 : 200,
+      contentType: 'application/json',
+      body: JSON.stringify(body ?? { error: { message: `No E2E fixture for ${path}` } }),
+    });
+  });
+  await page.goto('/app');
+  await expect(page.getByText('₦348,200.00').first()).toBeVisible();
+  await expect(page.getByText('DNR-284910').first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  await page.setViewportSize({ width: 1280, height: 600 });
+  const sidebar = page.locator('.app-sidebar');
+  await sidebar.evaluate((element) => { element.scrollTop = element.scrollHeight; });
+  expect(await sidebar.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+});

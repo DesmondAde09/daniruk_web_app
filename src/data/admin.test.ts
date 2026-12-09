@@ -1,0 +1,221 @@
+import {
+  getAdminKycSubmission,
+  getAdminKycSubmissions,
+  getAdminStats,
+  getAdminTradeSubmission,
+  getAdminTradeSubmissions,
+  getAdminTransactions,
+  getAdminUsers,
+  reviewAdminKycSubmission,
+  reviewAdminTradeSubmission,
+} from '@/data/admin';
+import type { KycSubmission, TradeSubmission, Transaction } from '@/data/types';
+import { setAuthToken } from '@/lib/session';
+
+function apiResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+const trade: TradeSubmission = {
+  id: 'sub_1',
+  userId: 'usr_1',
+  userName: 'Chidi Eze',
+  brandId: 'apple',
+  brandName: 'Apple Gift Card',
+  amountUsd: 50,
+  payoutKobo: 7_125_000,
+  frontImageUri: 'https://signed.example/front',
+  transactionId: 'txn_1',
+  status: 'pending',
+  createdAt: '2026-12-01T10:00:00.000Z',
+};
+
+const kyc: KycSubmission = {
+  id: 'kyc_1',
+  userId: 'usr_1',
+  fullName: 'Chidi Eze',
+  dateOfBirth: '1992-04-18',
+  address: '12 Adeola Odeku Street, Lagos',
+  idNumberType: 'bvn',
+  idNumber: '••••••••901',
+  idType: 'nin-slip',
+  idFrontImageUri: 'https://signed.example/id-front',
+  selfieImageUri: 'https://signed.example/selfie',
+  status: 'pending',
+  createdAt: '2026-12-01T10:00:00.000Z',
+};
+
+function transaction(id: string): Transaction {
+  return {
+    id,
+    userId: 'usr_1',
+    type: 'trade',
+    title: 'Apple Gift Card',
+    amountKobo: 7_125_000,
+    currency: 'NGN',
+    status: 'successful',
+    reference: `DNR-${id}`,
+    createdAt: '2026-12-01T10:00:00.000Z',
+  };
+}
+
+describe('admin API adapter', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    setAuthToken('admin-token');
+  });
+
+  it('loads dashboard stats from the authenticated admin endpoint', async () => {
+    const stats = {
+      pendingTrades: 2,
+      pendingKyc: 3,
+      totalUsers: 40,
+      approvedTradeVolumeKobo: 12_500_000,
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(apiResponse(stats));
+
+    await expect(getAdminStats()).resolves.toEqual(stats);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.danirukexchange.com/api/v1/admin/stats',
+      expect.objectContaining({
+        method: 'GET',
+        headers: { Accept: 'application/json', Authorization: 'Bearer admin-token' },
+      }),
+    );
+  });
+
+  it('returns the live user directory with server-provided KYC states', async () => {
+    const users = [
+      { id: 'usr_1', fullName: 'Chidi Eze', email: 'chidi@example.com', kycStatus: 'verified' },
+    ];
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(apiResponse(users));
+
+    await expect(getAdminUsers()).resolves.toEqual(users);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.danirukexchange.com/api/v1/admin/users',
+      expect.objectContaining({ method: 'GET' }),
+    );
+  });
+
+  it('uses admin trade list, detail, and exact review payloads', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(apiResponse([trade]))
+      .mockResolvedValueOnce(apiResponse(trade))
+      .mockResolvedValueOnce(apiResponse({ ...trade, status: 'approved' }))
+      .mockResolvedValueOnce(apiResponse({ ...trade, status: 'declined' }));
+
+    await expect(getAdminTradeSubmissions()).resolves.toEqual([trade]);
+    await expect(getAdminTradeSubmission('sub/1')).resolves.toEqual(trade);
+    await reviewAdminTradeSubmission('sub_1', { approved: true });
+    await reviewAdminTradeSubmission('sub_1', {
+      approved: false,
+      reason: 'Card already redeemed',
+    });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub%2F1',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ approved: true }) }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ approved: false, reason: 'Card already redeemed' }),
+      }),
+    );
+  });
+
+  it('uses admin KYC list, detail, verification, and rejection endpoints', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(apiResponse([kyc]))
+      .mockResolvedValueOnce(apiResponse(kyc))
+      .mockResolvedValueOnce(apiResponse({ ...kyc, status: 'verified' }))
+      .mockResolvedValueOnce(apiResponse({ ...kyc, status: 'rejected' }));
+
+    await expect(getAdminKycSubmissions()).resolves.toEqual([kyc]);
+    await expect(getAdminKycSubmission('kyc/1')).resolves.toEqual(kyc);
+    await reviewAdminKycSubmission('kyc_1', { approved: true });
+    await reviewAdminKycSubmission('kyc_1', { approved: false, reason: 'ID photo is blurry' });
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://api.danirukexchange.com/api/v1/admin/kyc-submissions',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc%2F1',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      'https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ approved: true }) }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      4,
+      'https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ approved: false, reason: 'ID photo is blurry' }),
+      }),
+    );
+  });
+
+  it('loads every 50-item ledger page and deduplicates overlapping writes', async () => {
+    const firstPage = Array.from({ length: 50 }, (_, index) => transaction(`txn_${index + 1}`));
+    const secondPage = [
+      transaction('txn_50'),
+      ...Array.from({ length: 49 }, (_, index) => transaction(`txn_${index + 51}`)),
+    ];
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(apiResponse(firstPage))
+      .mockResolvedValueOnce(apiResponse(secondPage))
+      .mockResolvedValueOnce(apiResponse([transaction('txn_100')]));
+
+    const result = await getAdminTransactions();
+
+    expect(result).toHaveLength(100);
+    expect(new Set(result.map((item) => item.id)).size).toBe(100);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://api.danirukexchange.com/api/v1/admin/transactions?page=1&perPage=50',
+      expect.objectContaining({ method: 'GET' }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'https://api.danirukexchange.com/api/v1/admin/transactions?page=2&perPage=50',
+      expect.any(Object),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      'https://api.danirukexchange.com/api/v1/admin/transactions?page=3&perPage=50',
+      expect.any(Object),
+    );
+  });
+
+  it('rejects a non-advancing ledger page instead of looping forever', async () => {
+    const repeatedPage = Array.from({ length: 50 }, (_, index) => transaction(`txn_${index + 1}`));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => apiResponse(repeatedPage),
+    );
+
+    await expect(getAdminTransactions()).rejects.toThrow('invalid paginated response');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
