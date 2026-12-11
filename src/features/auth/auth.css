@@ -94,7 +94,7 @@
 .auth-brand__points svg {
   padding: 3px;
   border-radius: 50%;
-  color: var(--ink);
+  color: #111006;
   background: var(--gold-bright);
   box-sizing: content-box;
 }
@@ -203,7 +203,7 @@
   padding: 11px 14px;
   border-radius: 12px;
   color: var(--success);
-  background: #e8f3ee;
+  background: #153126;
   font-size: 13px;
   text-align: center;
 }
@@ -216,7 +216,7 @@
   margin-bottom: 22px;
   border-radius: 18px;
   color: var(--success);
-  background: #e8f3ee;
+  background: #153126;
 }
 
 @media (max-width: 1000px) {
@@ -240,7 +240,7 @@
 @media (max-width: 760px) {
   .auth-shell {
     display: block;
-    background: #fff;
+    background: var(--canvas);
   }
 
   .auth-brand {

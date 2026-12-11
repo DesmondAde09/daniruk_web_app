@@ -30,4 +30,4 @@
 .kyc-file-field__preview strong { min-width: 0; flex: 1; overflow-wrap: anywhere; font-size: 12px; }
 .kyc-file-field__preview button { padding: 0; border: 0; background: transparent; color: var(--error); font-size: 12px; text-decoration: underline; }
 .kyc-hint { margin: -8px 0 0; color: var(--muted); font-size: 12px; }
-.kyc-rejection { width: 100%; padding: 14px; border-radius: 12px; background: #fff1ef; color: var(--error); font-size: 13px; line-height: 1.5; text-align: left; }
+.kyc-rejection { width: 100%; padding: 14px; border-radius: 12px; background: #321b18; color: var(--error); font-size: 13px; line-height: 1.5; text-align: left; }

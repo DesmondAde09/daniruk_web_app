@@ -22,8 +22,8 @@
 .profile-menu strong { font-size: 13px; }
 .profile-menu small { color: var(--muted); font-size: 11px; line-height: 1.45; }
 .profile-menu > a > svg { flex: 0 0 auto; color: #aaa296; }
-.profile-menu__admin { background: #f5f1ff; }
-.profile-menu__admin .profile-menu__icon { background: #e9e0fa; color: #66507f; }
+.profile-menu__admin { background: #211d27; }
+.profile-menu__admin .profile-menu__icon { background: #352a40; color: #d4b9f2; }
 .profile-security { display: flex; align-items: flex-start; gap: 12px; margin: 18px 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: transparent; }
 .profile-security > svg { flex: 0 0 auto; color: var(--success); }
 .profile-security > div { flex: 1; }

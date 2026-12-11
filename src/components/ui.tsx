@@ -23,9 +23,14 @@ import type { KycStatus, Transaction, TransactionStatus } from '@/data/types';
 
 export function Logo({ inverse = false, compact = false, to = '/' }: { inverse?: boolean; compact?: boolean; to?: string }) {
   return (
-    <Link to={to} className={`logo ${inverse ? 'logo--inverse' : ''}`} aria-label={compact ? 'D — Daniruk home' : undefined}>
-      <span className="logo__mark" aria-hidden="true">D</span>
-      {!compact && <span className="logo__word">daniruk</span>}
+    <Link to={to} className={`logo ${inverse ? 'logo--inverse' : ''}`} aria-label="Daniruk Exchange home">
+      <img
+        className={compact ? 'logo__icon' : 'logo__image'}
+        src={compact ? '/assets/daniruk-mark.webp' : '/assets/daniruk-logo.webp'}
+        alt=""
+        width={compact ? 42 : 154}
+        height={compact ? 36 : 84}
+      />
     </Link>
   );
 }

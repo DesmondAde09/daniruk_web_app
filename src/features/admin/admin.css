@@ -202,7 +202,7 @@
 .admin-outcome--approved,
 .admin-outcome--verified {
   border-color: #c7dfd5;
-  background: #e8f3ee;
+  background: #153126;
 }
 
 .admin-outcome--approved h2,
@@ -213,7 +213,7 @@
 .admin-outcome--declined,
 .admin-outcome--rejected {
   border-color: #f3d5d1;
-  background: #fff1ef;
+  background: #321b18;
 }
 
 .admin-outcome--declined h2,

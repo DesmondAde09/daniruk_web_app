@@ -5,9 +5,13 @@ import {
   ChevronDown,
   CircleCheck,
   FileCheck2,
+  Gift,
+  Landmark,
   LockKeyhole,
   ScanLine,
   ShieldCheck,
+  Smartphone,
+  WalletCards,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { publicServices, signupPath } from './catalog';
@@ -63,34 +67,40 @@ const faqs = [
 
 function ProductVisual() {
   return (
-    <div className="product-visual" role="img" aria-label="Illustration of a gift card moving through review into a Naira wallet">
-      <svg className="product-visual__orbit" viewBox="0 0 560 560" aria-hidden="true">
-        <circle cx="280" cy="280" r="225" />
-        <circle cx="280" cy="280" r="170" />
-        <path d="M66 336c82-22 104-135 188-139 96-4 114 125 234 77" />
-      </svg>
-      <div className="product-gift-card" aria-hidden="true">
-        <span className="product-gift-card__mark">D</span>
-        <span className="product-gift-card__label">GIFT CARD</span>
-        <span className="product-gift-card__line" />
-        <span className="product-gift-card__chip" />
+    <div className="home-visual" role="img" aria-label="Daniruk product preview showing a gift card, demo Naira wallet, and transaction review">
+      <div className="home-visual__rings" aria-hidden="true" />
+      <div className="home-gift-card" aria-hidden="true">
+        <div className="home-gift-card__top"><img src="/assets/daniruk-mark.webp" alt="" /><span>GIFT CARD</span></div>
+        <div className="home-gift-card__chip" />
+        <span className="home-gift-card__number">••••&nbsp; ••••&nbsp; ••••</span>
+        <div className="home-gift-card__bottom"><span>SUPPORTED BRANDS</span><strong>NGN</strong></div>
       </div>
-      <div className="product-wallet" aria-hidden="true">
-        <div className="product-wallet__header">
-          <span className="product-wallet__brand"><span>D</span>daniruk</span>
-          <ShieldCheck size={21} />
+      <div className="home-phone" aria-hidden="true">
+        <div className="home-phone__notch" />
+        <div className="home-phone__top"><span>9:41</span><ShieldCheck size={13} /></div>
+        <div className="home-phone__brand"><img src="/assets/daniruk-logo.webp" alt="" /><span>PRODUCT PREVIEW</span></div>
+        <div className="home-phone__balance">
+          <span>DEMO NGN WALLET</span>
+          <strong>₦248,600<small>.00</small></strong>
+          <small>Clear balance. Clear next steps.</small>
         </div>
-        <span className="product-wallet__label">NGN WALLET</span>
-        <strong>Clear value.<br />Visible status.</strong>
-        <div className="product-wallet__status"><span />Credit after approval</div>
+        <div className="home-phone__quick">
+          <span><i><Gift size={17} /></i>Trade</span>
+          <span><i><Landmark size={17} /></i>Transfer</span>
+          <span><i><Smartphone size={17} /></i>Airtime</span>
+        </div>
+        <div className="home-phone__activity">
+          <div><span>ACTIVITY</span><small>View all</small></div>
+          <p><i><WalletCards size={15} /></i><span><strong>NGN wallet</strong><small>One clear balance</small></span><b>NGN</b></p>
+          <p><i><FileCheck2 size={15} /></i><span><strong>Gift-card trade</strong><small>Review status visible</small></span><b className="gold-dot" /></p>
+        </div>
       </div>
-      <div className="product-review" aria-hidden="true">
-        <span className="product-review__icon"><FileCheck2 size={21} /></span>
-        <span><small>GIFT-CARD TRADE</small><strong>Review in progress</strong></span>
-        <span className="product-review__dot" />
+      <div className="home-review" aria-hidden="true">
+        <span><CircleCheck size={22} /></span>
+        <div><small>QUOTE BEFORE CONFIRMATION</small><strong>Review with confidence</strong></div>
       </div>
-      <span className="product-visual__spark product-visual__spark--one" aria-hidden="true">✦</span>
-      <span className="product-visual__spark product-visual__spark--two" aria-hidden="true">✦</span>
+      <span className="home-visual__spark home-visual__spark--one" aria-hidden="true">✦</span>
+      <span className="home-visual__spark home-visual__spark--two" aria-hidden="true">✦</span>
     </div>
   );
 }
@@ -101,12 +111,12 @@ export function LandingPage() {
       <section className="public-hero">
         <div className="public-container public-hero__grid">
           <div className="public-hero__copy">
-            <span className="public-kicker"><span />Gift cards in. Possibilities out.</span>
+            <span className="public-kicker"><span />Everyday money, made clearer</span>
             <h1>Turn gift cards into <em>Naira.</em><br />Put your money to work.</h1>
-            <p className="public-hero__lead">Trade supported gift cards through a clear review process, see your quote before confirming, and use an approved Naira balance for transfers and available everyday services.</p>
+            <p className="public-hero__lead">Trade supported gift cards, manage your Naira wallet, and take care of everyday payments—all in one secure, beautifully simple account.</p>
             <div className="public-hero__actions">
               <Link className="button button--primary" to={signupPath('/app/trade')}>Start a gift-card trade<ArrowRight size={18} aria-hidden="true" /></Link>
-              <Link className="public-text-link" to="/services">Explore services<ArrowUpRight size={17} aria-hidden="true" /></Link>
+              <Link className="button button--secondary" to="/services">Explore services<ArrowUpRight size={17} aria-hidden="true" /></Link>
             </div>
             <ul className="public-hero__assurances">
               <li><Check size={15} aria-hidden="true" />Quote before confirmation</li>
@@ -117,11 +127,11 @@ export function LandingPage() {
         </div>
       </section>
 
-      <section className="public-section public-container" aria-labelledby="services-heading">
+      <section className="public-section public-container home-services" aria-labelledby="services-heading">
         <div className="public-section-heading">
           <div>
-            <span className="eyebrow">One account, more possibilities</span>
-            <h2 id="services-heading">From unused cards to everyday essentials.</h2>
+            <span className="eyebrow">Features</span>
+            <h2 id="services-heading">Everything you need in one account.</h2>
           </div>
           <p>Start with a gift-card trade, then manage the Naira you have available across the services enabled in your account.</p>
         </div>

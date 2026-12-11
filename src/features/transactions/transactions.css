@@ -22,7 +22,7 @@
 .transaction-detail-body .summary-row strong { max-width: 65%; overflow-wrap: anywhere; }
 .transaction-detail-reference { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .transaction-copy { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: var(--subtle); color: var(--body); }
-.transaction-detail-support { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 22px; padding: 18px 20px; border: 1px solid #f0d2cc; border-radius: var(--radius); background: #fff6f4; }
+.transaction-detail-support { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 22px; padding: 18px 20px; border: 1px solid #63352f; border-radius: var(--radius); background: #321b18; }
 .transaction-detail-support p { margin: 0; font-size: 12px; }
 .transaction-detail-support a { flex: 0 0 auto; color: var(--error); font-size: 12px; font-weight: 800; }
 .transaction-detail-note { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 20px 0 0; color: var(--muted); font-size: 11px; text-align: center; }

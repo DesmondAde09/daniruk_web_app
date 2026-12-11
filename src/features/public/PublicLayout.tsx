@@ -1,7 +1,8 @@
-import { ArrowUpRight, Mail, Menu, X } from 'lucide-react';
+import { ArrowUpRight, Mail, Menu, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Logo } from '@/components/ui';
+import './landing.css';
 
 const navigation = [
   { label: 'Services', to: '/services' },
@@ -96,6 +97,12 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <div className="public-site">
       <a className="skip-link" href="#public-main">Skip to content</a>
+      <div className="public-announcement">
+        <div className="public-container">
+          <span><Sparkles size={13} aria-hidden="true" />Gift cards in. Possibilities out.</span>
+          <span><ShieldCheck size={13} aria-hidden="true" />Built for everyday money in Nigeria</span>
+        </div>
+      </div>
       <header className="public-header">
         <div className="public-header__inner public-container">
           <Logo />

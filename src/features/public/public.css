@@ -694,7 +694,7 @@
   padding: 12px 14px;
   border: 1px solid var(--line);
   border-radius: 13px;
-  background: white;
+  background: var(--paper);
   box-shadow: var(--shadow);
   font-size: 11px;
   font-weight: 700;
@@ -828,7 +828,7 @@
 .public-footer a:hover { color: var(--gold-bright); }
 .public-footer__action .eyebrow { color: var(--gold-bright); }
 .public-footer__action h2 { margin-bottom: 18px; font-family: 'Manrope', sans-serif; font-size: 24px; letter-spacing: -.04em; text-transform: none; }
-.public-footer__action .button { color: var(--ink); }
+.public-footer__action .button { color: #111006; }
 
 .public-footer__bottom {
   display: flex;
@@ -981,7 +981,7 @@
   padding: 26px;
   border: 1px solid var(--line);
   border-radius: 22px;
-  background: white;
+  background: var(--paper);
 }
 
 .public-support-grid h3 { margin: 21px 0 10px; font-size: 19px; }
@@ -1019,8 +1019,8 @@
   place-items: center;
   flex: 0 0 auto;
   border-radius: 50%;
-  color: var(--gold-pale);
-  background: var(--ink);
+  color: #111006;
+  background: var(--gold-bright);
   font-size: 11px;
   font-weight: 800;
 }
