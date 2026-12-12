@@ -3,7 +3,7 @@
 .transaction-filters::-webkit-scrollbar { display: none; }
 .transaction-filters button { flex: 1 0 auto; min-height: 40px; padding: 8px 16px; border: 0; border-radius: 10px; background: transparent; color: var(--body); font-size: 12px; font-weight: 700; white-space: nowrap; }
 .transaction-filters button:hover { background: var(--subtle); color: var(--ink); }
-.transaction-filters button[aria-pressed='true'] { background: var(--ink); color: white; box-shadow: 0 4px 12px rgb(35 29 15 / 14%); }
+.transaction-filters button[aria-pressed='true'] { background: var(--gold-bright); color: #111006; box-shadow: 0 4px 12px rgb(240 198 79 / 12%); }
 .transaction-history { overflow: hidden; padding: 7px 25px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); box-shadow: 0 8px 30px rgb(35 29 15 / 4%); }
 .transaction-history__list .transaction-row:last-child { border-bottom: 0; }
 .transaction-history .transaction-row { margin: 0 -10px; padding-right: 10px; padding-left: 10px; }
@@ -11,8 +11,8 @@
 .transaction-detail-page { max-width: 760px; margin: 0 auto; }
 .transaction-back { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 22px; color: var(--body); font-size: 13px; font-weight: 700; }
 .transaction-detail-card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-xl); background: var(--paper); box-shadow: var(--shadow); }
-.transaction-detail-hero { display: flex; flex-direction: column; align-items: center; padding: 36px 25px 30px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, var(--gold-pale), white); text-align: center; }
-.transaction-detail-hero__icon { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 16px; border-radius: 19px; background: var(--gold-bright); color: var(--ink); }
+.transaction-detail-hero { display: flex; flex-direction: column; align-items: center; padding: 36px 25px 30px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #2b2415, #141510); text-align: center; }
+.transaction-detail-hero__icon { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 16px; border-radius: 19px; background: var(--gold-bright); color: #111006; }
 .transaction-detail-hero h1 { margin-bottom: 8px; font-size: 21px; }
 .transaction-detail-hero__amount { margin-bottom: 13px; font-family: 'Manrope', sans-serif; font-size: clamp(30px, 6vw, 42px); letter-spacing: -.04em; }
 .transaction-detail-hero__amount.money-in { color: var(--success); }

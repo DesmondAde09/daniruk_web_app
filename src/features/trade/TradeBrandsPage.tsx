@@ -6,6 +6,7 @@ import { getGiftCardBrands } from '@/data/trade';
 import { useAsync } from '@/hooks/useAsync';
 
 function formatRate(ratePerDollar: number): string {
+  if (ratePerDollar <= 0) return 'Live rate at quote';
   return `${new Intl.NumberFormat('en-NG', {
     style: 'currency',
     currency: 'NGN',

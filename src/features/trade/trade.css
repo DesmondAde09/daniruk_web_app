@@ -53,4 +53,5 @@
 .trade-success__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .trade-categories { display: flex; flex-wrap: wrap; gap: 8px; }
 .trade-categories button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--body); font-size: 12px; font-weight: 700; }
-.trade-categories button[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: white; }
+.trade-categories button:hover { border-color: var(--gold); color: var(--ink); }
+.trade-categories button[aria-pressed='true'] { border-color: var(--gold-bright); background: var(--gold-bright); color: #111006; }

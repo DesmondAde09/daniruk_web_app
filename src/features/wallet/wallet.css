@@ -1,0 +1,13 @@
+.add-money-page {
+  display: grid;
+  gap: 20px;
+  max-width: 760px;
+}
+
+.add-money-page .page-header { margin-bottom: 8px; }
+.add-money-page .choice-grid { grid-template-columns: 1fr; margin-top: 4px; }
+.add-money-page > p { margin: 0; }
+
+@media (max-width: 600px) {
+  .add-money-page { gap: 18px; }
+}

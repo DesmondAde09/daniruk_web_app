@@ -127,3 +127,49 @@ test('a restored session renders live API resources on the dashboard', async ({ 
   await expect(page.getByRole('navigation', { name: 'Mobile navigation' })).toBeVisible();
   await expectNoHorizontalOverflow(page);
 });
+
+
+test('wallet spacing and dark-theme selection states remain clear', async ({ page }) => {
+  const transaction = { id: 'txn_theme', type: 'trade', title: 'Apple Gift Card', amountKobo: 7125000, currency: 'NGN', status: 'successful', reference: 'DNR-THEME', createdAt: new Date().toISOString() };
+  await page.addInitScript(() => localStorage.setItem('daniruk.session', 'theme-token'));
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const resources: Record<string, unknown> = {
+      '/api/v1/auth/me': { user: { id: 'usr_theme', fullName: 'Adebayo Okafor', email: 'adebayo@example.com', avatarInitials: 'AO', referralCode: 'ADEBAYO', role: 'user' } },
+      '/api/v1/wallet': { ngn: { balanceKobo: 34820000 }, crypto: [] },
+      '/api/v1/transactions': [transaction],
+      '/api/v1/transactions/txn_theme': transaction,
+      '/api/v1/notifications/unread-count': { count: 0 },
+      '/api/v1/trade/brands': [{ id: 'apple', name: 'Apple Gift Card', category: 'Shopping', ratePerDollar: 1425, minUsd: 10, maxUsd: 500 }],
+    };
+    const body = resources[path];
+    await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
+  });
+
+  await page.goto('/app/wallet/add-money');
+  const balanceCard = page.locator('.add-money-page .card');
+  const fundingOptions = page.locator('.add-money-page .choice-grid');
+  await expect(fundingOptions.getByRole('link', { name: 'Bank transfer' })).toBeVisible();
+  const [balanceBounds, optionsBounds] = await Promise.all([
+    balanceCard.boundingBox(),
+    fundingOptions.boundingBox(),
+  ]);
+  expect(balanceBounds).not.toBeNull();
+  expect(optionsBounds).not.toBeNull();
+  expect(optionsBounds!.y - (balanceBounds!.y + balanceBounds!.height)).toBeGreaterThanOrEqual(16);
+
+  await page.goto('/app/transactions');
+  await page.getByText('DNR-THEME').click();
+  await expect(page.getByRole('heading', { name: 'Apple Gift Card' })).toBeVisible();
+  await expect(page.locator('.transaction-detail-hero')).not.toHaveCSS('background-image', /white|255,\s*255,\s*255/);
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+
+  await page.goto('/app/trade');
+  const allCategories = page.getByRole('button', { name: 'All categories' });
+  await expect(allCategories).toHaveAttribute('aria-pressed', 'true');
+  await expect(allCategories).toHaveCSS('background-color', 'rgb(240, 198, 79)');
+  await expect(allCategories).toHaveCSS('color', 'rgb(17, 16, 6)');
+});

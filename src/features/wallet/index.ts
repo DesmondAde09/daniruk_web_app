@@ -1,3 +1,5 @@
+import './wallet.css';
+
 export { AddBankAccountPage } from './AddBankAccountPage';
 export { AddMoneyPage } from './AddMoneyPage';
 export { BankTransferDepositPage } from './BankTransferDepositPage';

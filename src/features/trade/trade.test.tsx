@@ -213,3 +213,35 @@ describe('gift-card trade workflow', () => {
     expect(screen.getByText('Successful')).toBeInTheDocument();
   });
 });
+
+
+describe('default gift-card presentation', () => {
+  it('shows useful defaults without inventing rates and opens their live-quote form', async () => {
+    const user = userEvent.setup();
+    fetchMock
+      .mockResolvedValueOnce(apiResponse([]))
+      .mockResolvedValueOnce(apiResponse({ error: { message: 'Not found' } }, 404))
+      .mockResolvedValueOnce(apiResponse({ brandId: 'apple', amountUsd: 10, ratePerDollar: 1500, payoutKobo: 1_500_000 }));
+    renderTrade();
+
+    expect(await screen.findByRole('link', { name: /Apple Gift Card/ })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Steam Gift Card/ })).toBeInTheDocument();
+    expect(screen.getAllByText('Live rate at quote')).toHaveLength(2);
+
+    await user.click(screen.getByRole('link', { name: /Apple Gift Card/ }));
+    expect(await screen.findByRole('heading', { name: 'Card details' })).toBeInTheDocument();
+    expect(screen.getByText('Live rate at quote')).toBeInTheDocument();
+    expect(screen.getByText('This card accepts $10 – $500, inclusive.')).toBeInTheDocument();
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple');
+
+    await user.type(screen.getByRole('spinbutton', { name: 'Card value (USD)' }), '10');
+    await user.upload(screen.getByLabelText('Front card image'), new File(['front'], 'front.jpg', { type: 'image/jpeg' }));
+    await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(await screen.findByRole('heading', { name: 'Review trade' })).toBeInTheDocument();
+    expect(await screen.findByText('₦15,000.00')).toBeInTheDocument();
+    const quoteRequest = fetchMock.mock.calls[2] as [string, RequestInit];
+    expect(quoteRequest[0]).toBe('https://api.danirukexchange.com/api/v1/trade/quote');
+    expect(JSON.parse(String(quoteRequest[1].body))).toEqual({ brandId: 'apple', amountUsd: 10 });
+  });
+});

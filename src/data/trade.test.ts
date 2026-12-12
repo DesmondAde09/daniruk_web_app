@@ -101,3 +101,31 @@ describe('trade API adapter', () => {
     });
   });
 });
+
+
+describe('default gift-card catalogue', () => {
+  it('offers no-rate defaults only when the live catalogue is empty', async () => {
+    fetchMock
+      .mockResolvedValueOnce(apiResponse([]))
+      .mockResolvedValueOnce(apiResponse({ error: { message: 'Not found' } }, 404));
+
+    const brands = await getGiftCardBrands();
+    expect(brands.map((item) => item.id)).toEqual(['apple', 'steam']);
+    expect(brands.every((item) => item.ratePerDollar === 0)).toBe(true);
+    await expect(getGiftCardBrand('apple')).resolves.toMatchObject({
+      id: 'apple',
+      name: 'Apple Gift Card',
+      ratePerDollar: 0,
+      minUsd: 10,
+      maxUsd: 500,
+    });
+    expect(request(1)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple');
+  });
+
+  it('uses the live catalogue whenever it has brands', async () => {
+    fetchMock.mockResolvedValueOnce(apiResponse([brand]));
+
+    await expect(getGiftCardBrands()).resolves.toEqual([brand]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

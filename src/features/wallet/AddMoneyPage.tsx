@@ -14,7 +14,7 @@ export function AddMoneyPage() {
     return <ErrorState title="Couldn't load your wallet" message={wallet.error ?? 'Please try again.'} onRetry={wallet.reload} />;
   }
   return (
-    <main>
+    <main className="add-money-page">
       <PageHeader eyebrow="Wallet" title="Add money" description="Fund your NGN wallet using a confirmed bank transfer." />
       <section className="card">
         <SummaryRow label="NGN wallet balance" value={formatNaira(wallet.data.ngn.balanceKobo)} />

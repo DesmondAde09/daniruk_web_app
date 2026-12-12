@@ -1,13 +1,39 @@
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { uploadImage } from './files';
 import type { GiftCardBrand, ID, TradeQuote, TradeSubmission, Transaction } from './types';
 
-export function getGiftCardBrands(): Promise<GiftCardBrand[]> {
-  return apiFetch<GiftCardBrand[]>('/trade/brands');
+const defaultGiftCardBrands: GiftCardBrand[] = [
+  {
+    id: 'apple',
+    name: 'Apple Gift Card',
+    category: 'Shopping',
+    ratePerDollar: 0,
+    minUsd: 10,
+    maxUsd: 500,
+  },
+  {
+    id: 'steam',
+    name: 'Steam Gift Card',
+    category: 'Gaming',
+    ratePerDollar: 0,
+    minUsd: 5,
+    maxUsd: 250,
+  },
+];
+
+export async function getGiftCardBrands(): Promise<GiftCardBrand[]> {
+  const brands = await apiFetch<GiftCardBrand[]>('/trade/brands');
+  return brands.length ? brands : defaultGiftCardBrands;
 }
 
-export function getGiftCardBrand(brandId: ID): Promise<GiftCardBrand> {
-  return apiFetch<GiftCardBrand>(`/trade/brands/${encodeURIComponent(brandId)}`);
+export async function getGiftCardBrand(brandId: ID): Promise<GiftCardBrand> {
+  try {
+    return await apiFetch<GiftCardBrand>(`/trade/brands/${encodeURIComponent(brandId)}`);
+  } catch (error) {
+    const fallback = defaultGiftCardBrands.find((brand) => brand.id === brandId);
+    if (error instanceof ApiError && error.status === 404 && fallback) return fallback;
+    throw error;
+  }
 }
 
 export function getTradeQuote(brandId: ID, amountUsd: number): Promise<TradeQuote> {

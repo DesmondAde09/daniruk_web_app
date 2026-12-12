@@ -71,7 +71,9 @@ function DetailsForm({ brand }: { brand: GiftCardBrand }) {
     <>
       <section className="card trade-selected-brand" aria-label="Selected brand">
         <div><h2>{brand.name}</h2><p>{brand.category}</p></div>
-        <span className="trade-selected-brand__rate">₦{brand.ratePerDollar.toLocaleString('en-NG')}/$</span>
+        <span className="trade-selected-brand__rate">
+          {brand.ratePerDollar > 0 ? `₦${brand.ratePerDollar.toLocaleString('en-NG')}/$` : 'Live rate at quote'}
+        </span>
         <p className="trade-selected-brand__range">This card accepts ${brand.minUsd} – ${brand.maxUsd}, inclusive.</p>
       </section>
       <form className="card trade-form" onSubmit={(event) => { event.preventDefault(); continueToReview(); }} noValidate>
