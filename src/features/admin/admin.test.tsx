@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/features/auth/AuthProvider';
@@ -15,6 +15,10 @@ import type { KycSubmission, TradeSubmission, Transaction, User } from '@/data/t
 
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
+const createObjectURL = vi.fn();
+const revokeObjectURL = vi.fn();
+Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL });
 
 const regularUser: User = {
   id: 'usr_1',
@@ -78,6 +82,17 @@ function apiResponse(body: unknown, status = 200): Response {
   });
 }
 
+function imageResponse(status = 200): Response {
+  return new Response(status === 200 ? 'image-data' : JSON.stringify({ error: 'Expired' }), {
+    status,
+    headers: { 'Content-Type': status === 200 ? 'image/png' : 'application/json' },
+  });
+}
+
+function apiRequests() {
+  return fetchMock.mock.calls.filter(([url]) => String(url).startsWith('https://api.danirukexchange.com/'));
+}
+
 function renderDashboard() {
   return render(
     <AuthProvider>
@@ -109,6 +124,14 @@ function renderAdmin(initialEntry: string) {
 
 beforeEach(() => {
   fetchMock.mockReset();
+  fetchMock.mockImplementation(async (input) => {
+    const url = String(input);
+    if (url.startsWith('https://signed.example/')) return imageResponse();
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  createObjectURL.mockReset();
+  createObjectURL.mockImplementation(() => `blob:protected-${createObjectURL.mock.calls.length}`);
+  revokeObjectURL.mockReset();
   localStorage.setItem('daniruk.session', 'test-token');
 });
 
@@ -159,11 +182,20 @@ describe('trade review workflow', () => {
       frontImageUri: 'https://signed.example/front-fresh',
       backImageUri: 'https://signed.example/back-fresh',
     };
-    fetchMock
-      .mockResolvedValueOnce(apiResponse({ user: adminUser }))
-      .mockResolvedValueOnce(apiResponse([pendingTrade]))
-      .mockResolvedValueOnce(apiResponse(pendingTrade))
-      .mockResolvedValueOnce(apiResponse(refreshedTrade));
+    let refreshed = false;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/trade-submissions')) return apiResponse([pendingTrade]);
+      if (url.endsWith('/admin/trade-submissions/sub_1')) {
+        const body = refreshed ? refreshedTrade : pendingTrade;
+        refreshed = true;
+        return apiResponse(body);
+      }
+      if (url === pendingTrade.frontImageUri) return imageResponse(401);
+      if (url.startsWith('https://signed.example/')) return imageResponse();
+      throw new Error(`Unexpected request: ${url}`);
+    });
 
     renderAdmin('/app/admin/trades');
     await browser.click(await screen.findByRole('link', { name: /Apple Gift Card/ }));
@@ -171,32 +203,32 @@ describe('trade review workflow', () => {
     expect(await screen.findByRole('heading', { name: 'Trade submission' })).toBeInTheDocument();
     expect(screen.getByText('Chidi Eze')).toBeInTheDocument();
     expect(screen.getByText('₦71,250.00')).toBeInTheDocument();
-    const frontImage = screen.getByRole('img', { name: 'Card front' });
-    expect(frontImage).toHaveAttribute('src', 'https://signed.example/front-old');
-
-    fireEvent.error(frontImage);
-
+    await waitFor(() => expect(apiRequests()).toHaveLength(4));
     await waitFor(() => {
-      expect(screen.getByRole('img', { name: 'Card front' })).toHaveAttribute(
-        'src',
-        'https://signed.example/front-fresh',
-      );
+      expect(screen.getByRole('img', { name: 'Card front' })).toHaveAttribute('src', expect.stringMatching(/^blob:protected-/));
+      expect(screen.getByRole('img', { name: 'Card back' })).toHaveAttribute('src', expect.stringMatching(/^blob:protected-/));
     });
-    expect(fetchMock.mock.calls[3][0]).toBe(
+    const expiredRequest = fetchMock.mock.calls.find(([url]) => url === pendingTrade.frontImageUri);
+    expect(expiredRequest?.[1]).toEqual(expect.objectContaining({
+      headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
+    }));
+    expect(apiRequests()[3][0]).toBe(
       'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1',
     );
   });
 
   it('approves through the API and renders the returned reviewed resource without actions', async () => {
     const browser = userEvent.setup();
-    fetchMock
-      .mockResolvedValueOnce(apiResponse({ user: adminUser }))
-      .mockResolvedValueOnce(apiResponse(pendingTrade))
-      .mockResolvedValueOnce(apiResponse({
-        ...pendingTrade,
-        status: 'approved',
-        reviewedAt: '2026-12-07T12:00:00.000Z',
-      }));
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/trade-submissions/sub_1/review')) {
+        return apiResponse({ ...pendingTrade, status: 'approved', reviewedAt: '2026-12-07T12:00:00.000Z' });
+      }
+      if (url.endsWith('/admin/trade-submissions/sub_1')) return apiResponse(pendingTrade);
+      if (url.startsWith('https://signed.example/')) return imageResponse();
+      throw new Error(`Unexpected request: ${url}`);
+    });
 
     renderAdmin('/app/admin/trade/sub_1');
     await browser.click(await screen.findByRole('button', { name: 'Approve trade' }));
@@ -204,23 +236,25 @@ describe('trade review workflow', () => {
     expect(await screen.findByRole('heading', { name: 'Trade approved' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve trade' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Decline trade' })).not.toBeInTheDocument();
-    const request = fetchMock.mock.calls[2] as [string, RequestInit];
+    const request = apiRequests()[2] as [string, RequestInit];
     expect(request[0]).toBe('https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review');
     expect(request[1].method).toBe('POST');
     expect(JSON.parse(String(request[1].body))).toEqual({ approved: true });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(apiRequests()).toHaveLength(3);
   });
 
   it('requires a decline reason before posting and shows the returned decline outcome', async () => {
     const browser = userEvent.setup();
-    fetchMock
-      .mockResolvedValueOnce(apiResponse({ user: adminUser }))
-      .mockResolvedValueOnce(apiResponse(pendingTrade))
-      .mockResolvedValueOnce(apiResponse({
-        ...pendingTrade,
-        status: 'declined',
-        declineReason: 'Card already redeemed',
-      }));
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/trade-submissions/sub_1/review')) {
+        return apiResponse({ ...pendingTrade, status: 'declined', declineReason: 'Card already redeemed' });
+      }
+      if (url.endsWith('/admin/trade-submissions/sub_1')) return apiResponse(pendingTrade);
+      if (url.startsWith('https://signed.example/')) return imageResponse();
+      throw new Error(`Unexpected request: ${url}`);
+    });
 
     renderAdmin('/app/admin/trade/sub_1');
     await browser.click(await screen.findByRole('button', { name: 'Decline trade' }));
@@ -228,7 +262,7 @@ describe('trade review workflow', () => {
     await browser.click(screen.getByRole('button', { name: 'Confirm decline' }));
 
     expect(screen.getByText('Enter a reason for declining the trade.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(apiRequests()).toHaveLength(2);
 
     await browser.type(screen.getByRole('textbox', { name: 'Decline reason' }), '  Card already redeemed  ');
     await browser.click(screen.getByRole('button', { name: 'Confirm decline' }));
@@ -237,7 +271,7 @@ describe('trade review workflow', () => {
     expect(screen.getByText('Card already redeemed')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Approve trade' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Decline trade' })).not.toBeInTheDocument();
-    const request = fetchMock.mock.calls[2] as [string, RequestInit];
+    const request = apiRequests()[2] as [string, RequestInit];
     expect(JSON.parse(String(request[1].body))).toEqual({
       approved: false,
       reason: 'Card already redeemed',
@@ -253,54 +287,60 @@ describe('KYC review workflow', () => {
       idFrontImageUri: 'https://signed.example/id-fresh',
       selfieImageUri: 'https://signed.example/selfie-fresh',
     };
-    fetchMock
-      .mockResolvedValueOnce(apiResponse({ user: adminUser }))
-      .mockResolvedValueOnce(apiResponse([pendingKyc]))
-      .mockResolvedValueOnce(apiResponse(pendingKyc))
-      .mockResolvedValueOnce(apiResponse(refreshedKyc))
-      .mockResolvedValueOnce(apiResponse({ ...refreshedKyc, status: 'verified' }));
+    let refreshed = false;
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/kyc-submissions')) return apiResponse([pendingKyc]);
+      if (url.endsWith('/admin/kyc-submissions/kyc_1/review')) {
+        return apiResponse({ ...refreshedKyc, status: 'verified' });
+      }
+      if (url.endsWith('/admin/kyc-submissions/kyc_1')) {
+        const body = refreshed ? refreshedKyc : pendingKyc;
+        refreshed = true;
+        return apiResponse(body);
+      }
+      if (url === pendingKyc.selfieImageUri) return imageResponse(401);
+      if (url.startsWith('https://signed.example/')) return imageResponse();
+      throw new Error(`Unexpected request: ${url}`);
+    });
 
     renderAdmin('/app/admin/kyc');
     await browser.click(await screen.findByRole('link', { name: /Chidi Eze/ }));
     expect(await screen.findByRole('heading', { name: 'KYC submission' })).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'ID front' })).toHaveAttribute(
-      'src',
-      'https://signed.example/id-old',
-    );
-
-    fireEvent.error(screen.getByRole('img', { name: 'Selfie' }));
+    await waitFor(() => expect(apiRequests()).toHaveLength(4));
     await waitFor(() => {
-      expect(screen.getByRole('img', { name: 'Selfie' })).toHaveAttribute(
-        'src',
-        'https://signed.example/selfie-fresh',
-      );
+      expect(screen.getByRole('img', { name: 'ID front' })).toHaveAttribute('src', expect.stringMatching(/^blob:protected-/));
+      expect(screen.getByRole('img', { name: 'Selfie' })).toHaveAttribute('src', expect.stringMatching(/^blob:protected-/));
     });
 
     await browser.click(screen.getByRole('button', { name: 'Verify KYC' }));
     expect(await screen.findByRole('heading', { name: 'KYC verified' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Verify KYC' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject KYC' })).not.toBeInTheDocument();
-    const request = fetchMock.mock.calls[4] as [string, RequestInit];
+    const request = apiRequests()[4] as [string, RequestInit];
     expect(request[0]).toBe('https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review');
     expect(JSON.parse(String(request[1].body))).toEqual({ approved: true });
   });
 
   it('requires a rejection reason and renders the server rejection without actions', async () => {
     const browser = userEvent.setup();
-    fetchMock
-      .mockResolvedValueOnce(apiResponse({ user: adminUser }))
-      .mockResolvedValueOnce(apiResponse(pendingKyc))
-      .mockResolvedValueOnce(apiResponse({
-        ...pendingKyc,
-        status: 'rejected',
-        rejectionReason: 'ID photo is blurry',
-      }));
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/kyc-submissions/kyc_1/review')) {
+        return apiResponse({ ...pendingKyc, status: 'rejected', rejectionReason: 'ID photo is blurry' });
+      }
+      if (url.endsWith('/admin/kyc-submissions/kyc_1')) return apiResponse(pendingKyc);
+      if (url.startsWith('https://signed.example/')) return imageResponse();
+      throw new Error(`Unexpected request: ${url}`);
+    });
 
     renderAdmin('/app/admin/kyc/kyc_1');
     await browser.click(await screen.findByRole('button', { name: 'Reject KYC' }));
     await browser.click(screen.getByRole('button', { name: 'Confirm rejection' }));
     expect(screen.getByText('Enter a reason for rejecting the KYC submission.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(apiRequests()).toHaveLength(2);
 
     await browser.type(screen.getByRole('textbox', { name: 'Rejection reason' }), ' ID photo is blurry ');
     await browser.click(screen.getByRole('button', { name: 'Confirm rejection' }));
@@ -309,7 +349,7 @@ describe('KYC review workflow', () => {
     expect(screen.getByText('ID photo is blurry')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Verify KYC' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject KYC' })).not.toBeInTheDocument();
-    const request = fetchMock.mock.calls[2] as [string, RequestInit];
+    const request = apiRequests()[2] as [string, RequestInit];
     expect(JSON.parse(String(request[1].body))).toEqual({
       approved: false,
       reason: 'ID photo is blurry',

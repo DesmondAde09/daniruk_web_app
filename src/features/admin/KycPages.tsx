@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ProtectedImage } from '@/components/ProtectedImage';
 import {
   Button,
   EmptyState,
@@ -140,11 +141,11 @@ function KycDetail({ submission: initial, onRefresh }: { submission: KycSubmissi
         <h2>Identity documents</h2>
         <figure>
           <figcaption>ID front</figcaption>
-          <img src={submission.idFrontImageUri} alt="ID front" onError={onRefresh} />
+          <ProtectedImage src={submission.idFrontImageUri} alt="ID front" onRefresh={onRefresh} />
         </figure>
         <figure>
           <figcaption>Selfie</figcaption>
-          <img src={submission.selfieImageUri} alt="Selfie" onError={onRefresh} />
+          <ProtectedImage src={submission.selfieImageUri} alt="Selfie" onRefresh={onRefresh} />
         </figure>
       </section>
       {submission.status === 'pending' ? (

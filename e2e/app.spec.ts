@@ -293,3 +293,58 @@ test('trade review presents the server quote on a readable dark panel', async ({
     .analyze();
   expect(accessibility.violations).toEqual([]);
 });
+
+
+test('admin card and identity images load with the admin bearer token', async ({ page }) => {
+  const admin = { id: 'usr_admin', fullName: 'Admin User', email: 'admin@example.com', avatarInitials: 'AU', referralCode: 'ADMIN', role: 'admin' };
+  const imageRequests: Array<{ path: string; authorization: string | undefined }> = [];
+  const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
+  await page.addInitScript(() => localStorage.setItem('daniruk.session', 'admin-image-token'));
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const resources: Record<string, unknown> = {
+      '/api/v1/auth/me': { user: admin },
+      '/api/v1/notifications/unread-count': { count: 0 },
+      '/api/v1/admin/trade-submissions/sub_protected': {
+        id: 'sub_protected', userId: 'usr_customer', userName: 'Customer User', brandId: 'apple', brandName: 'Apple Gift Card',
+        amountUsd: 100, payoutKobo: 14250000, region: 'US', frontImageUri: 'https://signed.example/front',
+        backImageUri: 'https://signed.example/back', transactionId: 'txn_protected', status: 'pending', createdAt: new Date().toISOString(),
+      },
+      '/api/v1/admin/kyc-submissions/kyc_protected': {
+        id: 'kyc_protected', userId: 'usr_customer', fullName: 'Customer User', dateOfBirth: '1992-04-18', address: 'Lagos',
+        idNumberType: 'bvn', idNumber: '••••••••901', idType: 'nin-slip', idFrontImageUri: 'https://signed.example/id-front',
+        selfieImageUri: 'https://signed.example/selfie', status: 'pending', createdAt: new Date().toISOString(),
+      },
+    };
+    const body = resources[path];
+    await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
+  });
+  await page.route('https://signed.example/**', async (route) => {
+    const request = route.request();
+    imageRequests.push({ path: new URL(request.url()).pathname, authorization: request.headers().authorization });
+    const authorized = request.headers().authorization === 'Bearer admin-image-token';
+    await route.fulfill({
+      status: authorized ? 200 : 401,
+      contentType: authorized ? 'image/png' : 'application/json',
+      body: authorized ? pixel : JSON.stringify({ error: { message: 'Authentication required' } }),
+    });
+  });
+
+  await page.goto('/app/admin/trade/sub_protected');
+  await expect(page.getByRole('heading', { name: 'Trade submission' })).toBeVisible();
+  for (const alt of ['Card front', 'Card back']) {
+    const image = page.getByRole('img', { name: alt });
+    await expect(image).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  }
+
+  await page.goto('/app/admin/kyc/kyc_protected');
+  await expect(page.getByRole('heading', { name: 'KYC submission' })).toBeVisible();
+  for (const alt of ['ID front', 'Selfie']) {
+    const image = page.getByRole('img', { name: alt });
+    await expect(image).toHaveAttribute('src', /^blob:/);
+    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  }
+  expect(imageRequests).toHaveLength(4);
+  for (const request of imageRequests) expect(request.authorization).toBe('Bearer admin-image-token');
+});

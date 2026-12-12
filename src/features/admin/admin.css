@@ -164,11 +164,35 @@
   font-weight: 700;
 }
 
-.admin-documents img {
+.admin-documents img,
+.admin-documents .protected-image-state {
   width: 100%;
   aspect-ratio: 4 / 3;
-  object-fit: contain;
-  background: #efede8;
+  background: var(--subtle);
+}
+
+.admin-documents img { object-fit: contain; }
+
+.admin-documents .protected-image-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.protected-image-state button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper);
+  color: var(--gold-bright);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .admin-review-actions {

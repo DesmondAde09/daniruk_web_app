@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ProtectedImage } from '@/components/ProtectedImage';
 import {
   Button,
   EmptyState,
@@ -142,12 +143,12 @@ function TradeDetail({ submission: initial, onRefresh }: { submission: TradeSubm
         <h2>Card photos</h2>
         <figure>
           <figcaption>Card front</figcaption>
-          <img src={submission.frontImageUri} alt="Card front" onError={onRefresh} />
+          <ProtectedImage src={submission.frontImageUri} alt="Card front" onRefresh={onRefresh} />
         </figure>
         {submission.backImageUri && (
           <figure>
             <figcaption>Card back</figcaption>
-            <img src={submission.backImageUri} alt="Card back" onError={onRefresh} />
+            <ProtectedImage src={submission.backImageUri} alt="Card back" onRefresh={onRefresh} />
           </figure>
         )}
       </section>
