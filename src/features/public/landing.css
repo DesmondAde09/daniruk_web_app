@@ -385,13 +385,13 @@
 .home-services .public-service-card h3 { color: #eee9dc; }
 
 .public-icon--gold,
+.public-icon--bronze,
 .public-icon--sand,
 .public-icon--cream,
 .public-icon--blue,
 .public-icon--yellow,
 .public-icon--purple { color: var(--gold-bright); background: #2b2413; }
 
-.public-icon--bronze { color: #171205; background: var(--gold-bright); }
 .public-service-card--upcoming { background: #17161a; }
 .public-status-pill { color: #dec574; background: #2b2515; }
 

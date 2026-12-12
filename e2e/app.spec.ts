@@ -79,6 +79,7 @@ test('public pages fit mobile and desktop viewports', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /turn gift cards into naira/i })).toBeVisible();
+  await expect(page.locator('.home-services .public-icon--bronze')).toHaveCSS('background-color', 'rgb(43, 36, 19)');
   await expectNoHorizontalOverflow(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expectNoHorizontalOverflow(page);
