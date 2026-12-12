@@ -259,3 +259,37 @@ test('how-it-works navigation opens the standalone page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Three clear steps' })).toBeVisible();
   await expect(page).toHaveTitle('How Gift-Card Trading Works | Daniruk');
 });
+
+
+test('trade review presents the server quote on a readable dark panel', async ({ page }) => {
+  const brand = { id: 'apple', name: 'Apple Gift Card', category: 'Shopping', ratePerDollar: 1425, minUsd: 10, maxUsd: 500 };
+  await page.addInitScript(() => localStorage.setItem('daniruk.session', 'review-token'));
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const resources: Record<string, unknown> = {
+      '/api/v1/auth/me': { user: { id: 'usr_review', fullName: 'Adebayo Okafor', email: 'adebayo@example.com', avatarInitials: 'AO', referralCode: 'ADEBAYO', role: 'user' } },
+      '/api/v1/notifications/unread-count': { count: 0 },
+      '/api/v1/trade/brands': [brand],
+      '/api/v1/trade/brands/apple': brand,
+      '/api/v1/trade/quote': { brandId: 'apple', amountUsd: 100, ratePerDollar: 1425, payoutKobo: 14250000 },
+    };
+    const body = resources[path];
+    await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
+  });
+
+  await page.goto('/app/trade');
+  await page.getByRole('link', { name: /Apple Gift Card/ }).click();
+  await page.getByRole('spinbutton', { name: 'Card value (USD)' }).fill('100');
+  await page.getByLabel('Front card image').setInputFiles({ name: 'front.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('front-card') });
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Review trade' })).toBeVisible();
+  const payout = page.getByRole('region', { name: 'Server quote' });
+  await expect(payout.getByText('₦142,500.00')).toBeVisible();
+  await expect(payout).toHaveCSS('background-image', 'linear-gradient(135deg, rgb(36, 31, 19), rgb(21, 22, 16))');
+  await expect(payout.locator('strong')).toHaveCSS('color', 'rgb(240, 198, 79)');
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+});

@@ -35,10 +35,10 @@
 .trade-file-field__preview div { display: grid; gap: 5px; min-width: 0; }
 .trade-file-field__preview strong { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .trade-file-field__preview button { width: max-content; padding: 0; border: 0; background: transparent; color: var(--error); font-size: 12px; text-decoration: underline; }
-.trade-payout { display: grid; justify-items: center; gap: 8px; padding: 28px; border-radius: var(--radius-lg); background: var(--bronze); color: white; text-align: center; }
+.trade-payout { display: grid; justify-items: center; gap: 8px; padding: 28px; border: 1px solid #514324; border-radius: var(--radius-lg); background: linear-gradient(135deg, #241f13, #151610); color: var(--ink); box-shadow: 0 14px 34px rgb(0 0 0 / 18%); text-align: center; }
 .trade-payout > span { color: var(--gold-bright); font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
-.trade-payout > strong { font-size: clamp(28px, 6vw, 42px); }
-.trade-payout > small { color: #e8dfca; }
+.trade-payout > strong { color: var(--gold-bright); font-size: clamp(28px, 6vw, 42px); }
+.trade-payout > small { color: var(--body); }
 .trade-review-summary { padding-top: 10px; padding-bottom: 10px; }
 @media (max-width: 600px) {
   .trade-regions, .trade-file-grid { grid-template-columns: 1fr; }
