@@ -173,3 +173,38 @@ test('wallet spacing and dark-theme selection states remain clear', async ({ pag
   await expect(allCategories).toHaveCSS('background-color', 'rgb(240, 198, 79)');
   await expect(allCategories).toHaveCSS('color', 'rgb(17, 16, 6)');
 });
+
+test('profile controls stay on the dark theme', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('daniruk.session', 'profile-token'));
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const resources: Record<string, unknown> = {
+      '/api/v1/auth/me': { user: { id: 'usr_profile', fullName: 'Adebayo Okafor', email: 'adebayo@example.com', avatarInitials: 'AO', referralCode: 'ADEBAYO', role: 'user' } },
+      '/api/v1/notifications/unread-count': { count: 0 },
+    };
+    const body = resources[path];
+    await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
+  });
+
+  await page.goto('/app/profile');
+  await expect(page.getByRole('heading', { name: 'Adebayo Okafor' })).toBeVisible();
+  await expect(page.locator('.profile-avatar')).toHaveCSS('border-color', 'rgb(90, 70, 32)');
+  await expect(page.locator('.profile-avatar')).toHaveCSS('color', 'rgb(17, 16, 6)');
+  const whiteSurfaces = await page.locator('main *').evaluateAll((elements) => elements.flatMap((element) => {
+    const style = getComputedStyle(element);
+    const bounds = element.getBoundingClientRect();
+    const visible = style.display !== 'none' && style.visibility !== 'hidden' && bounds.width > 0 && bounds.height > 0;
+    const whiteColor = /^rgba?\(255,\s*255,\s*255(?:,\s*1)?\)$/.test(style.backgroundColor);
+    const whiteGradient = style.backgroundImage.includes('255, 255, 255') || /(^|\s)white(\s|$|,)/.test(style.backgroundImage);
+    return visible && (whiteColor || whiteGradient)
+      ? [{ element: element.tagName, className: element.className, backgroundColor: style.backgroundColor, backgroundImage: style.backgroundImage }]
+      : [];
+  }));
+  expect(whiteSurfaces).toEqual([]);
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+});
