@@ -208,3 +208,42 @@ test('profile controls stay on the dark theme', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
 });
+
+
+test('unread notifications stay on the dark theme', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('daniruk.session', 'notifications-token'));
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const resources: Record<string, unknown> = {
+      '/api/v1/auth/me': { user: { id: 'usr_notifications', fullName: 'Adebayo Okafor', email: 'adebayo@example.com', avatarInitials: 'AO', referralCode: 'ADEBAYO', role: 'user' } },
+      '/api/v1/notifications': [
+        { id: 'notification_unread', title: 'Trade update', body: 'Your trade is being reviewed.', read: false, createdAt: new Date().toISOString() },
+        { id: 'notification_read', title: 'Welcome', body: 'Your account is ready.', read: true, createdAt: new Date().toISOString() },
+      ],
+      '/api/v1/notifications/unread-count': { count: 1 },
+    };
+    const body = resources[path];
+    await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
+  });
+
+  await page.goto('/app/notifications');
+  await expect(page.getByRole('article', { name: 'Trade update' })).toBeVisible();
+  await expect(page.getByRole('article', { name: 'Welcome' })).toBeVisible();
+  const whiteSurfaces = await page.locator('main *').evaluateAll((elements) => elements.flatMap((element) => {
+    const style = getComputedStyle(element);
+    const bounds = element.getBoundingClientRect();
+    const visible = style.display !== 'none' && style.visibility !== 'hidden' && bounds.width > 0 && bounds.height > 0;
+    const whiteColor = /^rgba?\(255,\s*255,\s*255(?:,\s*1)?\)$/.test(style.backgroundColor);
+    const whiteGradient = style.backgroundImage.includes('255, 255, 255') || /(^|\s)white(\s|$|,)/.test(style.backgroundImage);
+    return visible && (whiteColor || whiteGradient)
+      ? [{ element: element.tagName, className: element.className, backgroundColor: style.backgroundColor, backgroundImage: style.backgroundImage }]
+      : [];
+  }));
+  expect(whiteSurfaces).toEqual([]);
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+});
