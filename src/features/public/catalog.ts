@@ -1,19 +1,11 @@
-import {
-  Gift,
-  Landmark,
-  Smartphone,
-  WalletCards,
-  Wifi,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react';
+import type { ServiceIconName } from '@/components/ServiceIcon';
 
 export type PublicService = {
   title: string;
   description: string;
   destination: string;
   cta: string;
-  icon: LucideIcon;
+  icon: ServiceIconName;
   tone: string;
 };
 
@@ -23,7 +15,7 @@ export const publicServices: PublicService[] = [
     description: 'Submit supported gift cards for review and see the quoted Naira value before you confirm.',
     destination: '/app/trade',
     cta: 'Trade gift cards',
-    icon: Gift,
+    icon: 'gift',
     tone: 'gold',
   },
   {
@@ -31,7 +23,7 @@ export const publicServices: PublicService[] = [
     description: 'Keep your Naira balance and transaction history together, with a clear record of every status.',
     destination: '/app',
     cta: 'Open NGN wallet',
-    icon: WalletCards,
+    icon: 'wallet',
     tone: 'bronze',
   },
   {
@@ -39,7 +31,7 @@ export const publicServices: PublicService[] = [
     description: 'Send Naira to a Nigerian bank account after checking the recipient and transfer summary.',
     destination: '/app/wallet/transfer',
     cta: 'Make a bank transfer',
-    icon: Landmark,
+    icon: 'bank',
     tone: 'sand',
   },
   {
@@ -47,7 +39,7 @@ export const publicServices: PublicService[] = [
     description: 'Top up a Nigerian mobile number on an available network, with a review step before payment.',
     destination: '/app/services/airtime',
     cta: 'Explore airtime',
-    icon: Smartphone,
+    icon: 'mobile',
     tone: 'cream',
   },
   {
@@ -55,7 +47,7 @@ export const publicServices: PublicService[] = [
     description: 'Choose from the plans available in your account and confirm the phone number before paying.',
     destination: '/app/services/data',
     cta: 'Buy data',
-    icon: Wifi,
+    icon: 'wifi',
     tone: 'blue',
   },
   {
@@ -63,7 +55,7 @@ export const publicServices: PublicService[] = [
     description: 'Pay an available electricity provider after verifying your meter and reviewing the amount.',
     destination: '/app/services/electricity',
     cta: 'Pay electricity',
-    icon: Zap,
+    icon: 'electricity',
     tone: 'yellow',
   },
 ];

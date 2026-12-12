@@ -1,5 +1,6 @@
 import { ArrowUpRight, Plane } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ServiceIcon } from '@/components/ServiceIcon';
 import { publicServices, signupPath } from './catalog';
 import { PublicLayout } from './PublicLayout';
 
@@ -14,10 +15,9 @@ export function ServicesPage() {
       <section className="public-container public-service-catalogue" aria-label="Service catalogue">
         <div className="public-service-grid">
           {publicServices.map((service) => {
-            const Icon = service.icon;
             return (
               <article className="public-service-card" key={service.title}>
-                <span className={`public-icon public-icon--${service.tone}`}><Icon aria-hidden="true" /></span>
+                <span className={`public-icon public-icon--${service.tone}`}><ServiceIcon name={service.icon} /></span>
                 <h2>{service.title}</h2>
                 <p>{service.description}</p>
                 <Link className="public-service-card__link" to={signupPath(service.destination)} aria-label={service.cta}>

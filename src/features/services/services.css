@@ -1,0 +1,30 @@
+.service-link {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 15px;
+  transition: border-color .18s ease, background .18s ease;
+}
+.service-link:hover {
+  border-color: #66552c;
+  background: var(--subtle);
+}
+.service-link__icon {
+  display: grid;
+  grid-row: 1 / span 2;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 15px;
+  background: var(--gold-pale);
+  color: var(--gold-bright);
+}
+.service-link__icon svg { width: 24px; height: 24px; }
+.service-link__icon--flights { background: var(--purple); color: #c5b4e5; }
+.service-link strong { align-self: end; }
+.service-link p { align-self: start; margin: 0; font-size: 12px; }
+@media (max-width: 600px) {
+  .service-link { grid-template-columns: 42px minmax(0, 1fr); gap: 5px 12px; }
+  .service-link__icon { width: 42px; height: 42px; border-radius: 13px; }
+  .service-link__icon svg { width: 22px; height: 22px; }
+}

@@ -1,13 +1,22 @@
+import { Plane } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ServiceIcon, type ServiceIconName } from '@/components/ServiceIcon';
 import { ErrorState, Loading, PageHeader } from '@/components/ui';
 import { getServices, withUpcomingFlights, type Service, type ServiceId } from '@/data/services';
 import { useAsync } from '@/hooks/useAsync';
+import './services.css';
 
 const routes: Record<ServiceId, string> = {
   flights: '/app/services/flights',
   electricity: '/app/services/electricity',
   airtime: '/app/services/airtime',
   data: '/app/services/data',
+};
+
+const icons: Record<Exclude<ServiceId, 'flights'>, ServiceIconName> = {
+  electricity: 'electricity',
+  airtime: 'mobile',
+  data: 'wifi',
 };
 
 export function ServicesIndexPage() {
@@ -30,7 +39,10 @@ export function ServicesIndexPage() {
 
 function ServiceLink({ service }: { service: Service }) {
   return (
-    <Link to={routes[service.id]} className="card">
+    <Link to={routes[service.id]} className="card service-link">
+      <span className={`service-link__icon ${service.id === 'flights' ? 'service-link__icon--flights' : ''}`}>
+        {service.id === 'flights' ? <Plane aria-hidden="true" /> : <ServiceIcon name={icons[service.id]} />}
+      </span>
       <strong>{service.name}</strong>
       <p>{service.tagline}</p>
     </Link>

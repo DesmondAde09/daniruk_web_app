@@ -29,8 +29,12 @@ describe('services routed workflows', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(response([{ id: 'airtime', name: 'Airtime' }]));
     renderRoute('/app/services', <ServicesIndexPage />);
 
-    expect(await screen.findByRole('link', { name: /Airtime/ })).toHaveAttribute('href', '/app/services/airtime');
-    expect(screen.getByRole('link', { name: /Flights/ })).toHaveAttribute('href', '/app/services/flights');
+    const airtimeLink = await screen.findByRole('link', { name: /Airtime/ });
+    expect(airtimeLink).toHaveAttribute('href', '/app/services/airtime');
+    expect(airtimeLink.querySelector('[data-service-icon="mobile"]')).toBeInTheDocument();
+    const flightsLink = screen.getByRole('link', { name: /Flights/ });
+    expect(flightsLink).toHaveAttribute('href', '/app/services/flights');
+    expect(flightsLink.querySelector('.lucide-plane')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Electricity/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Data/ })).not.toBeInTheDocument();
   });

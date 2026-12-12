@@ -14,6 +14,7 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { ServiceIcon } from '@/components/ServiceIcon';
 import { publicServices, signupPath } from './catalog';
 import { PublicLayout } from './PublicLayout';
 
@@ -137,10 +138,9 @@ export function LandingPage() {
         </div>
         <div className="public-service-grid public-service-grid--landing">
           {publicServices.map((service) => {
-            const Icon = service.icon;
             return (
               <article className="public-service-card" key={service.title}>
-                <span className={`public-icon public-icon--${service.tone}`}><Icon aria-hidden="true" /></span>
+                <span className={`public-icon public-icon--${service.tone}`}><ServiceIcon name={service.icon} /></span>
                 <h3>{service.title}</h3>
                 <p>{service.description}</p>
                 <Link className="public-service-card__link" to={signupPath(service.destination)} aria-label={service.cta}>

@@ -79,8 +79,14 @@ describe('public acquisition pages', () => {
       );
     }
 
+    const catalogue = screen.getByRole('region', { name: 'Service catalogue' });
+    expect(Array.from(catalogue.querySelectorAll('[data-service-icon]'), (icon) => icon.getAttribute('data-service-icon'))).toEqual([
+      'gift', 'wallet', 'bank', 'mobile', 'wifi', 'electricity',
+    ]);
+
     const flightCard = screen.getByRole('heading', { name: 'Flights' }).closest('article');
     expect(flightCard).not.toBeNull();
+    expect(flightCard!.querySelector('.lucide-plane')).toBeInTheDocument();
     expect(within(flightCard as HTMLElement).getByText('Upcoming')).toBeInTheDocument();
     expect(within(flightCard as HTMLElement).getByText(/flight search and booking are not available yet/i)).toBeInTheDocument();
     expect(within(flightCard as HTMLElement).queryByRole('link')).not.toBeInTheDocument();
