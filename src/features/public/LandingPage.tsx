@@ -8,7 +8,6 @@ import {
   Gift,
   Landmark,
   LockKeyhole,
-  ScanLine,
   ShieldCheck,
   Smartphone,
   WalletCards,
@@ -16,28 +15,8 @@ import {
 import { Link } from 'react-router-dom';
 import { ServiceIcon } from '@/components/ServiceIcon';
 import { publicServices, signupPath } from './catalog';
+import { HowItWorksSteps } from './HowItWorksPage';
 import { PublicLayout } from './PublicLayout';
-
-const steps = [
-  {
-    number: '01',
-    title: 'Tell us about your card',
-    description: 'Choose a supported brand, enter its details, and add the requested card images securely from your account.',
-    icon: ScanLine,
-  },
-  {
-    number: '02',
-    title: 'Review your quote',
-    description: 'Check the Naira quote and trade summary before you confirm. Submission then moves into operations review.',
-    icon: FileCheck2,
-  },
-  {
-    number: '03',
-    title: 'Follow the outcome',
-    description: 'Track pending, approved, or declined status in your transaction history. Your Naira wallet is credited only after a trade is approved.',
-    icon: CircleCheck,
-  },
-];
 
 const faqs = [
   {
@@ -161,18 +140,7 @@ export function LandingPage() {
             </div>
             <p>No invented payout countdowns. Just the quote, the review, and a status you can follow.</p>
           </div>
-          <ol className="public-steps">
-            {steps.map((step) => {
-              const Icon = step.icon;
-              return (
-                <li key={step.number}>
-                  <div className="public-step__topline"><span>{step.number}</span><Icon aria-hidden="true" /></div>
-                  <h3>{step.title}</h3>
-                  <p>{step.description}</p>
-                </li>
-              );
-            })}
-          </ol>
+          <HowItWorksSteps />
         </div>
       </section>
 

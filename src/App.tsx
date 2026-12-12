@@ -8,6 +8,7 @@ import { AuthProvider } from '@/features/auth/AuthProvider';
 
 const LandingPage = lazy(() => import('@/features/public').then((module) => ({ default: module.LandingPage })));
 const ServicesPage = lazy(() => import('@/features/public').then((module) => ({ default: module.ServicesPage })));
+const HowItWorksPage = lazy(() => import('@/features/public').then((module) => ({ default: module.HowItWorksPage })));
 const TermsPage = lazy(() => import('@/features/public').then((module) => ({ default: module.TermsPage })));
 const PrivacyPage = lazy(() => import('@/features/public').then((module) => ({ default: module.PrivacyPage })));
 const SupportPage = lazy(() => import('@/features/public').then((module) => ({ default: module.SupportPage })));
@@ -55,6 +56,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/services" element={<ServicesPage />} />
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
           <Route path="/terms" element={<TermsPage />} />
           <Route path="/privacy" element={<PrivacyPage />} />
           <Route path="/support" element={<SupportPage />} />

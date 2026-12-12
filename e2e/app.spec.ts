@@ -248,3 +248,14 @@ test('unread notifications stay on the dark theme', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
 });
+
+
+test('how-it-works navigation opens the standalone page', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name: 'How it works' }).click();
+
+  await expect(page).toHaveURL('http://127.0.0.1:4173/how-it-works');
+  await expect(page.getByRole('heading', { level: 1, name: 'From gift card to Naira, one clear step at a time.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Three clear steps' })).toBeVisible();
+  await expect(page).toHaveTitle('How Gift-Card Trading Works | Daniruk');
+});

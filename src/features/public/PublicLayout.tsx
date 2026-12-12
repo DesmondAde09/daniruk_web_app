@@ -6,7 +6,7 @@ import './landing.css';
 
 const navigation = [
   { label: 'Services', to: '/services' },
-  { label: 'How it works', to: '/#how-it-works' },
+  { label: 'How it works', to: '/how-it-works' },
   { label: 'Support', to: '/support' },
 ];
 
@@ -18,6 +18,10 @@ const routeMetadata: Record<string, { title: string; description: string; noinde
   '/services': {
     title: 'Gift Cards, Wallet & Bill Payment Services | Daniruk',
     description: 'Explore Daniruk gift-card trading, NGN transfers, airtime, data, and electricity services.',
+  },
+  '/how-it-works': {
+    title: 'How Gift-Card Trading Works | Daniruk',
+    description: 'Learn how to submit a supported gift card, review your Naira quote, and follow the trade outcome with Daniruk.',
   },
   '/terms': {
     title: 'Terms of Use | Daniruk',
@@ -147,7 +151,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
             <h2>Explore</h2>
             <Link to="/services">All services</Link>
             <Link to="/signup?next=%2Fapp%2Ftrade">Gift-card trading</Link>
-            <Link to="/#how-it-works">How it works</Link>
+            <Link to="/how-it-works">How it works</Link>
             <Link to="/support">Help &amp; support</Link>
           </nav>
           <nav aria-label="Footer legal links">

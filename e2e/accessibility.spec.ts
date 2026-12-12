@@ -12,7 +12,7 @@ test('the open mobile menu remains accessible', async ({ page }) => {
   expect(results.violations).toEqual([]);
 });
 
-for (const route of ['/', '/services', '/login', '/signup', '/terms', '/privacy', '/support', '/not-a-real-page']) {
+for (const route of ['/', '/services', '/how-it-works', '/login', '/signup', '/terms', '/privacy', '/support', '/not-a-real-page']) {
   test(`${route} has no detectable WCAG A/AA violations`, async ({ page }) => {
     await page.goto(route);
     await page.getByRole('main').waitFor();

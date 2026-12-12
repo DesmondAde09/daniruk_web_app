@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { LandingPage, NotFoundPage, PrivacyPage, ServicesPage, SupportPage, TermsPage } from './index';
+import { HowItWorksPage, LandingPage, NotFoundPage, PrivacyPage, ServicesPage, SupportPage, TermsPage } from './index';
 
 function SignupProbe() {
   const location = useLocation();
@@ -90,6 +90,27 @@ describe('public acquisition pages', () => {
     expect(within(flightCard as HTMLElement).getByText('Upcoming')).toBeInTheDocument();
     expect(within(flightCard as HTMLElement).getByText(/flight search and booking are not available yet/i)).toBeInTheDocument();
     expect(within(flightCard as HTMLElement).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('routes the how-it-works navigation to its standalone page', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    const navigationLinks = screen.getAllByRole('link', { name: 'How it works' });
+    for (const link of navigationLinks) expect(link).toHaveAttribute('href', '/how-it-works');
+    await user.click(navigationLinks[0]);
+
+    expect(screen.getByRole('heading', { level: 1, name: 'From gift card to Naira, one clear step at a time.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Three clear steps' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start a gift-card trade' })).toHaveAttribute('href', '/signup?next=%2Fapp%2Ftrade');
+    await waitFor(() => expect(document.title).toBe('How Gift-Card Trading Works | Daniruk'));
   });
 
   it('explains review-led trading honestly and exposes an interactive FAQ', async () => {
