@@ -57,8 +57,25 @@ export interface AdminGiftCardRateInput {
   reason?: string;
 }
 
+export interface CreateAdminGiftCardBrandInput extends AdminGiftCardRateInput {
+  name: string;
+  category: string;
+  minUsd: number;
+  maxUsd: number;
+  isActive?: boolean;
+}
+
 export function getAdminGiftCardBrands(): Promise<AdminGiftCardBrand[]> {
   return apiFetch<AdminGiftCardBrand[]>('/admin/gift-card-brands');
+}
+
+export function createAdminGiftCardBrand(
+  input: CreateAdminGiftCardBrandInput,
+): Promise<AdminGiftCardBrand> {
+  return apiFetch<AdminGiftCardBrand>('/admin/gift-card-brands', {
+    method: 'POST',
+    body: input,
+  });
 }
 
 export function updateAdminGiftCardBrandRate(
@@ -68,6 +85,13 @@ export function updateAdminGiftCardBrandRate(
   return apiFetch<AdminGiftCardBrand>(
     `/admin/gift-card-brands/${encodeURIComponent(id)}/rate`,
     { method: 'PUT', body: input },
+  );
+}
+
+export function deleteAdminGiftCardBrand(id: ID, reason?: string): Promise<null> {
+  return apiFetch<null>(
+    `/admin/gift-card-brands/${encodeURIComponent(id)}`,
+    { method: 'DELETE', ...(reason ? { body: { reason } } : {}) },
   );
 }
 

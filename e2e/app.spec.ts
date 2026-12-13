@@ -350,48 +350,92 @@ test('admin card and identity images load with the admin bearer token', async ({
 });
 
 
-test('admins can preview and update marked-up gift-card rates', async ({ page }) => {
+test('admins can create, update, and delete gift-card brands with refreshed server data', async ({ page }) => {
   const admin = { id: 'usr_admin', fullName: 'Admin User', email: 'admin@example.com', avatarInitials: 'AU', referralCode: 'ADMIN', role: 'admin' };
-  const brand = { id: 'apple', name: 'Apple Gift Card', category: 'Tech', baseRatePerDollar: 917, markupPercentage: '0.00', ratePerDollar: 917, minUsd: 25, maxUsd: 500, isActive: true };
+  const apple = { id: 'apple', name: 'Apple Gift Card', category: 'Tech', baseRatePerDollar: 917, markupPercentage: '0.00', ratePerDollar: 917, minUsd: 25, maxUsd: 500, isActive: true };
+  const razer = { id: 'razer-gold', name: 'Razer Gold', category: 'Gaming', baseRatePerDollar: 800, markupPercentage: '12.50', ratePerDollar: 900, minUsd: 10, maxUsd: 1000, isActive: true };
+  let brands = [apple];
+  let listRequests = 0;
+  let createBody: unknown;
   let updateBody: unknown;
+  let deleteBody: unknown;
   await page.addInitScript(() => localStorage.setItem('daniruk.session', 'admin-rate-token'));
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/admin/gift-card-brands' && request.method() === 'POST') {
+      createBody = request.postDataJSON();
+      brands = [...brands, razer];
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(razer) });
+      return;
+    }
     if (path === '/api/v1/admin/gift-card-brands/apple/rate' && request.method() === 'PUT') {
       updateBody = request.postDataJSON();
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...brand, baseRatePerDollar: 900, markupPercentage: '5.00', ratePerDollar: 945 }),
-      });
+      brands = brands.map((brand) => brand.id === 'apple' ? { ...brand, baseRatePerDollar: 900, markupPercentage: '5.00', ratePerDollar: 945 } : brand);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(brands.find((brand) => brand.id === 'apple')) });
+      return;
+    }
+    if (path === '/api/v1/admin/gift-card-brands/razer-gold' && request.method() === 'DELETE') {
+      deleteBody = request.postDataJSON();
+      brands = brands.filter((brand) => brand.id !== 'razer-gold');
+      await route.fulfill({ status: 204, body: '' });
+      return;
+    }
+    if (path === '/api/v1/admin/gift-card-brands' && request.method() === 'GET') {
+      listRequests += 1;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(brands) });
       return;
     }
     const resources: Record<string, unknown> = {
       '/api/v1/auth/me': { user: admin },
       '/api/v1/notifications/unread-count': { count: 0 },
-      '/api/v1/admin/gift-card-brands': [brand],
     };
     const body = resources[path];
     await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
   });
 
   await page.goto('/app/admin/gift-card-rates');
-  const card = page.getByRole('article', { name: 'Apple Gift Card' });
-  await expect(card).toBeVisible();
-  await expect(card.locator('.admin-rate-card__customer')).toHaveText('₦917/$');
-  await card.getByRole('button', { name: 'Edit Apple Gift Card rate' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Update Apple Gift Card rate' });
-  await dialog.getByLabel('Base rate (NGN per USD)').fill('900');
-  await dialog.getByLabel('Markup percentage').fill('5.00');
-  await expect(dialog.getByRole('region', { name: 'New customer rate' })).toContainText('₦945/$');
-  await dialog.getByLabel('Reason (optional)').fill('Weekly rate review');
-  await dialog.getByRole('button', { name: 'Save rate' }).click();
+  const appleCard = page.getByRole('article', { name: 'Apple Gift Card' });
+  await expect(appleCard).toBeVisible();
+  await page.getByRole('button', { name: 'Add gift-card brand' }).click();
+  const createDialog = page.getByRole('dialog', { name: 'Add gift-card brand' });
+  await createDialog.getByLabel('Brand name').fill('Razer Gold');
+  await createDialog.getByLabel('Category').fill('Gaming');
+  await createDialog.getByLabel('Base rate (NGN per USD)').fill('800');
+  await createDialog.getByLabel('Markup percentage').fill('12.50');
+  await createDialog.getByLabel('Minimum card value (USD)').fill('10');
+  await createDialog.getByLabel('Maximum card value (USD)').fill('1000');
+  await expect(createDialog.getByRole('checkbox', { name: /Active in customer catalogue/ })).toBeChecked();
+  await expect(createDialog.getByRole('region', { name: 'New customer rate' })).toContainText('₦900/$');
+  await createDialog.getByLabel('Reason (optional)').fill('New supplier');
+  await createDialog.getByRole('button', { name: 'Create brand' }).click();
+  const razerCard = page.getByRole('article', { name: 'Razer Gold' });
+  await expect(razerCard).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Razer Gold added.');
+  expect(listRequests).toBe(2);
+  expect(createBody).toEqual({ name: 'Razer Gold', category: 'Gaming', baseRatePerDollar: 800, markupPercentage: '12.50', minUsd: 10, maxUsd: 1000, isActive: true, reason: 'New supplier' });
 
+  await appleCard.getByRole('button', { name: 'Edit Apple Gift Card rate' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Update Apple Gift Card rate' });
+  await editDialog.getByLabel('Base rate (NGN per USD)').fill('900');
+  await editDialog.getByLabel('Markup percentage').fill('5.00');
+  await expect(editDialog.getByRole('region', { name: 'New customer rate' })).toContainText('₦945/$');
+  await editDialog.getByLabel('Reason (optional)').fill('Weekly rate review');
+  await editDialog.getByRole('button', { name: 'Save rate' }).click();
   await expect(page.getByRole('status')).toContainText('Apple Gift Card rate updated.');
-  await expect(card.locator('.admin-rate-card__customer')).toHaveText('₦945/$');
-  await expect(card.getByText('5.00%')).toBeVisible();
+  await expect(appleCard.locator('.admin-rate-card__customer')).toHaveText('₦945/$');
+  expect(listRequests).toBe(3);
   expect(updateBody).toEqual({ baseRatePerDollar: 900, markupPercentage: '5.00', reason: 'Weekly rate review' });
+
+  await razerCard.getByRole('button', { name: 'Delete brand: Razer Gold' }).click();
+  const deleteDialog = page.getByRole('dialog', { name: 'Delete Razer Gold?' });
+  await deleteDialog.getByLabel('Reason (optional)').fill('Supplier removed');
+  await deleteDialog.getByRole('button', { name: 'Delete brand' }).click();
+  await expect(page.getByRole('status')).toContainText('Razer Gold deleted.');
+  await expect(razerCard).toHaveCount(0);
+  expect(listRequests).toBe(4);
+  expect(deleteBody).toEqual({ reason: 'Supplier removed' });
+
   const accessibility = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

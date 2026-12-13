@@ -90,7 +90,7 @@ const appleBrand: AdminGiftCardBrand = {
 };
 
 function apiResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
+  return new Response(status === 204 ? null : JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
@@ -185,7 +185,7 @@ describe('admin access and dashboard', () => {
     expect(screen.getByRole('link', { name: /KYC submissions/ })).toHaveAttribute('href', '/app/admin/kyc');
     expect(screen.getByRole('link', { name: 'Transactions' })).toHaveAttribute('href', '/app/admin/transactions');
     expect(screen.getByRole('link', { name: 'User directory' })).toHaveAttribute('href', '/app/admin/users');
-    expect(screen.getByRole('link', { name: 'Gift-card rates' })).toHaveAttribute('href', '/app/admin/gift-card-rates');
+    expect(screen.getByRole('link', { name: 'Gift-card brands' })).toHaveAttribute('href', '/app/admin/gift-card-rates');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
@@ -436,11 +436,15 @@ describe('admin gift-card rate management', () => {
       markupPercentage: '5.00',
       ratePerDollar: 945,
     };
+    let currentBrand = appleBrand;
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
       if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
-      if (url.endsWith('/admin/gift-card-brands')) return apiResponse([appleBrand]);
-      if (url.endsWith('/admin/gift-card-brands/apple/rate')) return apiResponse(updatedBrand);
+      if (url.endsWith('/admin/gift-card-brands')) return apiResponse([currentBrand]);
+      if (url.endsWith('/admin/gift-card-brands/apple/rate')) {
+        currentBrand = updatedBrand;
+        return apiResponse(currentBrand);
+      }
       throw new Error(`Unexpected request: ${url}`);
     });
 
@@ -473,7 +477,8 @@ describe('admin gift-card rate management', () => {
       markupPercentage: '5.00',
       reason: 'Weekly rate review',
     });
-    expect(apiRequests()).toHaveLength(3);
+    expect(apiRequests()).toHaveLength(4);
+    expect(apiRequests()[3][0]).toBe('https://api.danirukexchange.com/api/v1/admin/gift-card-brands');
   });
 
   it('rejects invalid input locally and displays API errors without losing edits', async () => {
@@ -508,5 +513,118 @@ describe('admin gift-card rate management', () => {
     expect(markup).toHaveValue('2.25');
     expect(within(dialog).getByRole('button', { name: 'Save rate' })).toBeEnabled();
     expect(apiRequests()).toHaveLength(3);
+  });
+
+  it('validates and creates a brand, then refreshes the list with its generated ID and final rate', async () => {
+    const browser = userEvent.setup();
+    const createdBrand: AdminGiftCardBrand = {
+      id: 'razer-gold',
+      name: 'Razer Gold',
+      category: 'Gaming',
+      baseRatePerDollar: 800,
+      markupPercentage: '12.50',
+      ratePerDollar: 900,
+      minUsd: 10,
+      maxUsd: 1000,
+      isActive: true,
+    };
+    let brands = [appleBrand];
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/gift-card-brands') && init?.method === 'POST') {
+        brands = [...brands, createdBrand];
+        return apiResponse(createdBrand, 201);
+      }
+      if (url.endsWith('/admin/gift-card-brands')) return apiResponse(brands);
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    renderAdmin('/app/admin/gift-card-rates');
+    await screen.findByRole('article', { name: 'Apple Gift Card' });
+    await browser.click(screen.getByRole('button', { name: 'Add gift-card brand' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add gift-card brand' });
+    await browser.type(within(dialog).getByLabelText('Brand name'), ' Razer Gold ');
+    await browser.type(within(dialog).getByLabelText('Category'), ' Gaming ');
+    await browser.type(within(dialog).getByLabelText('Base rate (NGN per USD)'), '800');
+    const markup = within(dialog).getByLabelText('Markup percentage');
+    await browser.clear(markup);
+    await browser.type(markup, '12.50');
+    await browser.type(within(dialog).getByLabelText('Minimum card value (USD)'), '100');
+    await browser.type(within(dialog).getByLabelText('Maximum card value (USD)'), '10');
+    await browser.click(within(dialog).getByRole('button', { name: 'Create brand' }));
+
+    expect(within(dialog).getByText('Maximum card value must be at least the minimum.')).toBeInTheDocument();
+    expect(apiRequests()).toHaveLength(2);
+
+    const minimum = within(dialog).getByLabelText('Minimum card value (USD)');
+    const maximum = within(dialog).getByLabelText('Maximum card value (USD)');
+    await browser.clear(minimum);
+    await browser.type(minimum, '10');
+    await browser.clear(maximum);
+    await browser.type(maximum, '1000');
+    expect(within(dialog).getByRole('region', { name: 'New customer rate' })).toHaveTextContent('₦900/$');
+    expect(within(dialog).getByRole('checkbox', { name: /Active in customer catalogue/ })).toBeChecked();
+    await browser.type(within(dialog).getByLabelText('Reason (optional)'), ' New supplier ');
+    await browser.click(within(dialog).getByRole('button', { name: 'Create brand' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Razer Gold added.');
+    const card = await screen.findByRole('article', { name: 'Razer Gold' });
+    expect(card.querySelector('.admin-rate-card__customer')).toHaveTextContent('₦900/$');
+    expect(within(card).getByText('Active')).toBeInTheDocument();
+    const request = apiRequests()[2] as [string, RequestInit];
+    expect(request[1].method).toBe('POST');
+    expect(JSON.parse(String(request[1].body))).toEqual({
+      name: 'Razer Gold',
+      category: 'Gaming',
+      baseRatePerDollar: 800,
+      markupPercentage: '12.50',
+      minUsd: 10,
+      maxUsd: 1000,
+      isActive: true,
+      reason: 'New supplier',
+    });
+    expect(apiRequests()).toHaveLength(4);
+    expect(apiRequests()[3][0]).toBe('https://api.danirukexchange.com/api/v1/admin/gift-card-brands');
+  });
+
+  it('keeps deletion behind confirmation, preserves API errors, and refreshes after a 204', async () => {
+    const browser = userEvent.setup();
+    let brandExists = true;
+    let deleteAttempts = 0;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/gift-card-brands/apple') && init?.method === 'DELETE') {
+        deleteAttempts += 1;
+        if (deleteAttempts === 1) {
+          return apiResponse({ error: { message: 'Brand could not be deleted.' } }, 422);
+        }
+        brandExists = false;
+        return apiResponse(null, 204);
+      }
+      if (url.endsWith('/admin/gift-card-brands')) return apiResponse(brandExists ? [appleBrand] : []);
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    renderAdmin('/app/admin/gift-card-rates');
+    await browser.click(await screen.findByRole('button', { name: 'Delete brand: Apple Gift Card' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Apple Gift Card?' });
+    expect(within(dialog).getByText(/Existing submissions, transactions, rate history, and audit records are preserved/)).toBeInTheDocument();
+    expect(apiRequests()).toHaveLength(2);
+    await browser.type(within(dialog).getByLabelText('Reason (optional)'), ' Supplier removed ');
+    await browser.click(within(dialog).getByRole('button', { name: 'Delete brand' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Brand could not be deleted.');
+    expect(screen.getByRole('article', { name: 'Apple Gift Card' })).toBeInTheDocument();
+    await browser.click(within(dialog).getByRole('button', { name: 'Delete brand' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Apple Gift Card deleted.');
+    expect(screen.queryByRole('article', { name: 'Apple Gift Card' })).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'No gift-card brands' })).toBeInTheDocument();
+    const deleteRequests = apiRequests().filter(([, init]) => (init as RequestInit | undefined)?.method === 'DELETE');
+    expect(deleteRequests).toHaveLength(2);
+    expect(JSON.parse(String((deleteRequests[1][1] as RequestInit).body))).toEqual({ reason: 'Supplier removed' });
+    expect(apiRequests()).toHaveLength(5);
   });
 });

@@ -1,5 +1,7 @@
 import {
   calculateGiftCardRate,
+  createAdminGiftCardBrand,
+  deleteAdminGiftCardBrand,
   getAdminGiftCardBrands,
   getAdminKycSubmission,
   getAdminKycSubmissions,
@@ -19,7 +21,7 @@ import type { KycSubmission, TradeSubmission, Transaction } from '@/data/types';
 import { setAuthToken } from '@/lib/session';
 
 function apiResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
+  return new Response(status === 204 ? null : JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
@@ -173,6 +175,66 @@ describe('admin API adapter', () => {
         }),
       }),
     );
+  });
+
+  it('creates brands and deletes them with optional audit reasons', async () => {
+    const created: AdminGiftCardBrand = {
+      id: 'razer-gold',
+      name: 'Razer Gold',
+      category: 'Gaming',
+      baseRatePerDollar: 800,
+      markupPercentage: '12.50',
+      ratePerDollar: 900,
+      minUsd: 10,
+      maxUsd: 1000,
+      isActive: true,
+    };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(apiResponse(created, 201))
+      .mockResolvedValueOnce(apiResponse(null, 204))
+      .mockResolvedValueOnce(apiResponse(null, 204));
+
+    await expect(createAdminGiftCardBrand({
+      name: 'Razer Gold',
+      category: 'Gaming',
+      baseRatePerDollar: 800,
+      markupPercentage: '12.50',
+      minUsd: 10,
+      maxUsd: 1000,
+      isActive: true,
+      reason: 'New supplier',
+    })).resolves.toEqual(created);
+    await expect(deleteAdminGiftCardBrand('razer/gold', 'Supplier removed')).resolves.toBeNull();
+    await expect(deleteAdminGiftCardBrand('razer-gold')).resolves.toBeNull();
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      'https://api.danirukexchange.com/api/v1/admin/gift-card-brands',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          name: 'Razer Gold',
+          category: 'Gaming',
+          baseRatePerDollar: 800,
+          markupPercentage: '12.50',
+          minUsd: 10,
+          maxUsd: 1000,
+          isActive: true,
+          reason: 'New supplier',
+        }),
+      }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      'https://api.danirukexchange.com/api/v1/admin/gift-card-brands/razer%2Fgold',
+      expect.objectContaining({ method: 'DELETE', body: JSON.stringify({ reason: 'Supplier removed' }) }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      'https://api.danirukexchange.com/api/v1/admin/gift-card-brands/razer-gold',
+      expect.objectContaining({ method: 'DELETE' }),
+    );
+    expect(fetchMock.mock.calls[2][1]).not.toHaveProperty('body');
   });
 
   it('calculates marked-up customer rates with integer half-up rounding', () => {
