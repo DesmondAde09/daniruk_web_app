@@ -104,7 +104,7 @@ function imageResponse(status = 200): Response {
 }
 
 function apiRequests() {
-  return fetchMock.mock.calls.filter(([url]) => String(url).startsWith('https://danirukexchange.com/'));
+  return fetchMock.mock.calls.filter(([url]) => String(url).startsWith('https://api.danirukexchange.com/'));
 }
 
 function renderDashboard() {
@@ -158,7 +158,7 @@ describe('admin access and dashboard', () => {
 
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe('https://danirukexchange.com/api/v1/auth/me');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.danirukexchange.com/api/v1/auth/me');
   });
 
   it('shows server stats and routes each operations queue', async () => {
@@ -229,7 +229,7 @@ describe('trade review workflow', () => {
       headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
     }));
     expect(apiRequests()[3][0]).toBe(
-      'https://danirukexchange.com/api/v1/admin/trade-submissions/sub_1',
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1',
     );
   });
 
@@ -253,7 +253,7 @@ describe('trade review workflow', () => {
     expect(screen.queryByRole('button', { name: 'Approve trade' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Decline trade' })).not.toBeInTheDocument();
     const request = apiRequests()[2] as [string, RequestInit];
-    expect(request[0]).toBe('https://danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review');
+    expect(request[0]).toBe('https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review');
     expect(request[1].method).toBe('POST');
     expect(JSON.parse(String(request[1].body))).toEqual({ approved: true });
     expect(apiRequests()).toHaveLength(3);
@@ -335,7 +335,7 @@ describe('KYC review workflow', () => {
     expect(screen.queryByRole('button', { name: 'Verify KYC' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject KYC' })).not.toBeInTheDocument();
     const request = apiRequests()[4] as [string, RequestInit];
-    expect(request[0]).toBe('https://danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review');
+    expect(request[0]).toBe('https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review');
     expect(JSON.parse(String(request[1].body))).toEqual({ approved: true });
   });
 
@@ -389,7 +389,7 @@ describe('admin transaction monitor', () => {
     expect(screen.queryByRole('link', { name: /Apple Gift Card/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls[1][0]).toBe(
-      'https://danirukexchange.com/api/v1/admin/transactions?page=1&perPage=50',
+      'https://api.danirukexchange.com/api/v1/admin/transactions?page=1&perPage=50',
     );
   });
 });
@@ -423,7 +423,7 @@ describe('admin user directory', () => {
     expect(within(amina).getByText('Pending')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    expect(fetchMock.mock.calls[1][0]).toBe('https://danirukexchange.com/api/v1/admin/users?page=1&perPage=50');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://api.danirukexchange.com/api/v1/admin/users?page=1&perPage=50');
   });
 });
 
@@ -466,7 +466,7 @@ describe('admin gift-card rate management', () => {
     expect(card.querySelector('.admin-rate-card__customer')).toHaveTextContent('₦945/$');
     expect(within(card).getByText('5.00%')).toBeInTheDocument();
     const request = apiRequests()[2] as [string, RequestInit];
-    expect(request[0]).toBe('https://danirukexchange.com/api/v1/admin/gift-card-brands/apple/rate');
+    expect(request[0]).toBe('https://api.danirukexchange.com/api/v1/admin/gift-card-brands/apple/rate');
     expect(request[1].method).toBe('PUT');
     expect(JSON.parse(String(request[1].body))).toEqual({
       baseRatePerDollar: 900,

@@ -59,7 +59,7 @@ describe('wallet routed workflows', () => {
 
     expect(await screen.findByRole('heading', { name: 'Bank account saved' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://danirukexchange.com/api/v1/wallet/bank-accounts',
+      'https://api.danirukexchange.com/api/v1/wallet/bank-accounts',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ bankName: 'GTBank', accountNumber: '0123456789' }),
@@ -100,7 +100,7 @@ describe('wallet routed workflows', () => {
 
     expect(await screen.findByRole('heading', { name: 'Transfer intent recorded' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://danirukexchange.com/api/v1/wallet/deposits/confirm-intent',
+      'https://api.danirukexchange.com/api/v1/wallet/deposits/confirm-intent',
       expect.objectContaining({ body: JSON.stringify({ amountKobo: 1_000_000_000 }) }),
     );
   });
@@ -143,7 +143,7 @@ describe('wallet routed workflows', () => {
     expect(screen.getByText('Reference: DNR-FAILED-1')).toBeInTheDocument();
     expect(screen.queryByText('Withdrawal successful')).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://danirukexchange.com/api/v1/wallet/withdraw/ngn',
+      'https://api.danirukexchange.com/api/v1/wallet/withdraw/ngn',
       expect.objectContaining({ body: JSON.stringify({ bankAccountId: 'bank_123', amountKobo: 100000 }) }),
     );
   });
@@ -193,7 +193,7 @@ describe('wallet routed workflows', () => {
     expect(screen.getByText('Pending')).toBeInTheDocument();
     expect(screen.getByText('Reference: DNR-PENDING-1')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://danirukexchange.com/api/v1/wallet/transfer',
+      'https://api.danirukexchange.com/api/v1/wallet/transfer',
       expect.objectContaining({
         body: JSON.stringify({ ...recipient, amountKobo: 10000, remark: 'Lunch' }),
       }),

@@ -60,7 +60,7 @@ describe('ForgotPasswordPage', () => {
     expect(screen.getByText(/Your password has been reset/)).toBeInTheDocument();
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://danirukexchange.com/api/v1/auth/reset-password',
+      'https://api.danirukexchange.com/api/v1/auth/reset-password',
       expect.objectContaining({
         body: JSON.stringify({
           email: 'adebayo@daniruk.app',

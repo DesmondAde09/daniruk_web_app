@@ -1,7 +1,7 @@
 import { getAuthToken, setAuthToken } from '@/lib/session';
 
 export const API_URL = (
-  import.meta.env.VITE_API_URL || 'https://danirukexchange.com/api/v1'
+  import.meta.env.VITE_API_URL || 'https://api.danirukexchange.com/api/v1'
 ).replace(/\/$/, '');
 
 export class ApiError extends Error {

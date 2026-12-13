@@ -106,7 +106,7 @@ describe('admin API adapter', () => {
 
     await expect(getAdminStats()).resolves.toEqual(stats);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://danirukexchange.com/api/v1/admin/stats',
+      'https://api.danirukexchange.com/api/v1/admin/stats',
       expect.objectContaining({
         method: 'GET',
         headers: { Accept: 'application/json', Authorization: 'Bearer admin-token' },
@@ -122,7 +122,7 @@ describe('admin API adapter', () => {
 
     await expect(getAdminUsers()).resolves.toEqual(users);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://danirukexchange.com/api/v1/admin/users',
+      'https://api.danirukexchange.com/api/v1/admin/users',
       expect.objectContaining({ method: 'GET' }),
     );
   });
@@ -139,8 +139,8 @@ describe('admin API adapter', () => {
     expect(result).toHaveLength(51);
     expect(new Set(result.map((user) => user.id)).size).toBe(51);
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      'https://danirukexchange.com/api/v1/admin/users?page=1&perPage=50',
-      'https://danirukexchange.com/api/v1/admin/users?page=2&perPage=50',
+      'https://api.danirukexchange.com/api/v1/admin/users?page=1&perPage=50',
+      'https://api.danirukexchange.com/api/v1/admin/users?page=2&perPage=50',
     ]);
   });
 
@@ -158,12 +158,12 @@ describe('admin API adapter', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'https://danirukexchange.com/api/v1/admin/gift-card-brands',
+      'https://api.danirukexchange.com/api/v1/admin/gift-card-brands',
       expect.objectContaining({ method: 'GET' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://danirukexchange.com/api/v1/admin/gift-card-brands/apple%2Fus/rate',
+      'https://api.danirukexchange.com/api/v1/admin/gift-card-brands/apple%2Fus/rate',
       expect.objectContaining({
         method: 'PUT',
         body: JSON.stringify({
@@ -203,22 +203,22 @@ describe('admin API adapter', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'https://danirukexchange.com/api/v1/admin/trade-submissions',
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions',
       expect.objectContaining({ method: 'GET' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://danirukexchange.com/api/v1/admin/trade-submissions/sub%2F1',
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub%2F1',
       expect.objectContaining({ method: 'GET' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
-      'https://danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review',
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ approved: true }) }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       4,
-      'https://danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review',
+      'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ approved: false, reason: 'Card already redeemed' }),
@@ -240,22 +240,22 @@ describe('admin API adapter', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'https://danirukexchange.com/api/v1/admin/kyc-submissions',
+      'https://api.danirukexchange.com/api/v1/admin/kyc-submissions',
       expect.objectContaining({ method: 'GET' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://danirukexchange.com/api/v1/admin/kyc-submissions/kyc%2F1',
+      'https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc%2F1',
       expect.objectContaining({ method: 'GET' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
-      'https://danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review',
+      'https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ approved: true }) }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       4,
-      'https://danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review',
+      'https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ approved: false, reason: 'ID photo is blurry' }),
@@ -280,17 +280,17 @@ describe('admin API adapter', () => {
     expect(new Set(result.map((item) => item.id)).size).toBe(100);
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'https://danirukexchange.com/api/v1/admin/transactions?page=1&perPage=50',
+      'https://api.danirukexchange.com/api/v1/admin/transactions?page=1&perPage=50',
       expect.objectContaining({ method: 'GET' }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://danirukexchange.com/api/v1/admin/transactions?page=2&perPage=50',
+      'https://api.danirukexchange.com/api/v1/admin/transactions?page=2&perPage=50',
       expect.any(Object),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       3,
-      'https://danirukexchange.com/api/v1/admin/transactions?page=3&perPage=50',
+      'https://api.danirukexchange.com/api/v1/admin/transactions?page=3&perPage=50',
       expect.any(Object),
     );
   });

@@ -55,7 +55,7 @@ describe('services routed workflows', () => {
     expect(await screen.findByRole('heading', { name: 'Service unavailable' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://danirukexchange.com/api/v1/services',
+      'https://api.danirukexchange.com/api/v1/services',
       expect.anything(),
     );
   });
@@ -100,7 +100,7 @@ describe('services routed workflows', () => {
     expect(screen.getByText('Pending')).toBeInTheDocument();
     expect(screen.getByText('Reference: DNR-AIRTIME-1')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://danirukexchange.com/api/v1/services/pay',
+      'https://api.danirukexchange.com/api/v1/services/pay',
       expect.objectContaining({
         body: JSON.stringify({
           type: 'airtime', amountKobo: 5000, meta: { network: 'mtn', phone: '08034561234' },
@@ -143,7 +143,7 @@ describe('services routed workflows', () => {
     expect(screen.getByText('Failed')).toBeInTheDocument();
     expect(screen.getByText('Reference: DNR-DATA-FAILED')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://danirukexchange.com/api/v1/services/pay',
+      'https://api.danirukexchange.com/api/v1/services/pay',
       expect.objectContaining({
         body: JSON.stringify({
           type: 'data', amountKobo: 120000,
@@ -177,7 +177,7 @@ describe('services routed workflows', () => {
     expect(screen.getByLabelText('Data plan')).toHaveValue('');
     expect(screen.queryByRole('option', { name: /MTN 2GB/ })).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://danirukexchange.com/api/v1/services/networks/glo/data-plans',
+      'https://api.danirukexchange.com/api/v1/services/networks/glo/data-plans',
       expect.anything(),
     );
   });
@@ -234,7 +234,7 @@ describe('services routed workflows', () => {
     expect(await screen.findByRole('heading', { name: 'Electricity payment successful' })).toBeInTheDocument();
     expect(screen.getByText('Reference: DNR-POWER-OK')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://danirukexchange.com/api/v1/services/pay',
+      'https://api.danirukexchange.com/api/v1/services/pay',
       expect.objectContaining({
         body: JSON.stringify({
           type: 'electricity', amountKobo: 50000,

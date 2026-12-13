@@ -83,7 +83,7 @@ describe('SignupPage', () => {
     expect(screen.getByText('adebayo@daniruk.app')).toBeInTheDocument();
     expect(screen.getByTestId('otp-next')).toHaveTextContent('/app/services/airtime');
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://danirukexchange.com/api/v1/auth/signup',
+      'https://api.danirukexchange.com/api/v1/auth/signup',
       expect.objectContaining({
         body: JSON.stringify({
           fullName: 'Adebayo Okafor',

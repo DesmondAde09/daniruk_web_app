@@ -54,7 +54,7 @@ describe('dashboard', () => {
     render(<MemoryRouter><DashboardPage /></MemoryRouter>);
 
     expect(await screen.findByRole('heading', { name: /Good (morning|afternoon|evening), Amara/ })).toBeInTheDocument();
-    expect(screen.getByText('₦2,500.00')).toBeInTheDocument();
+    expect(await screen.findByText('₦2,500.00')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Deposit/ })).toHaveAttribute('href', '/app/wallet/add-money');
     expect(screen.getByRole('link', { name: /Withdraw/ })).toHaveAttribute('href', '/app/wallet/withdraw');
     expect(screen.getByRole('link', { name: /Transfer/ })).toHaveAttribute('href', '/app/wallet/transfer');

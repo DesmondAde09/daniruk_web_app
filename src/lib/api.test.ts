@@ -19,7 +19,7 @@ describe('API client', () => {
     ).resolves.toEqual({ balance: 120000 });
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://danirukexchange.com/api/v1/wallet/withdraw',
+      'https://api.danirukexchange.com/api/v1/wallet/withdraw',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ amountKobo: 120000 }),

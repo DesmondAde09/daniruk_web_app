@@ -55,7 +55,7 @@ describe('KYC workflow', () => {
     renderKyc();
 
     expect(await screen.findByRole('heading', { name: 'Verify your identity' })).toBeInTheDocument();
-    expect(fetchMock.mock.calls[0][0]).toBe('https://danirukexchange.com/api/v1/kyc/submission');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.danirukexchange.com/api/v1/kyc/submission');
     await user.click(screen.getByRole('button', { name: 'Start verification' }));
     expect(screen.getByText('Step 2 of 4')).toBeInTheDocument();
 
@@ -132,10 +132,10 @@ describe('KYC workflow', () => {
     expect(screen.getByText('••••••••901')).toBeInTheDocument();
     expect(screen.queryByText('12345678901')).not.toBeInTheDocument();
     expect(paths).toEqual([
-      'https://danirukexchange.com/api/v1/kyc/submission',
-      'https://danirukexchange.com/api/v1/files',
-      'https://danirukexchange.com/api/v1/files',
-      'https://danirukexchange.com/api/v1/kyc/submissions',
+      'https://api.danirukexchange.com/api/v1/kyc/submission',
+      'https://api.danirukexchange.com/api/v1/files',
+      'https://api.danirukexchange.com/api/v1/files',
+      'https://api.danirukexchange.com/api/v1/kyc/submissions',
     ]);
     expect((fetchMock.mock.calls[1][1].body as FormData).get('kind')).toBe('kyc-id-front');
     expect((fetchMock.mock.calls[2][1].body as FormData).get('kind')).toBe('kyc-selfie');
