@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Logo } from '@/components/ui';
+import { features } from '@/config';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getUnreadCount } from '@/data/notifications';
 import { initials } from '@/lib/format';
@@ -77,9 +78,11 @@ export function AppShell() {
             </NavLink>
           ))}
           <span className="app-sidebar__label app-sidebar__label--second">Manage</span>
-          <NavLink to="/app/wallet/add-money" className={({ isActive }) => `sidebar-link ${isActive ? 'sidebar-link--active' : ''}`}>
-            <Landmark size={19} strokeWidth={1.8} /><span>Wallet</span>
-          </NavLink>
+          {features.banking && (
+            <NavLink to="/app/wallet/add-money" className={({ isActive }) => `sidebar-link ${isActive ? 'sidebar-link--active' : ''}`}>
+              <Landmark size={19} strokeWidth={1.8} /><span>Wallet</span>
+            </NavLink>
+          )}
           <NavLink to="/app/referrals" className={({ isActive }) => `sidebar-link ${isActive ? 'sidebar-link--active' : ''}`}>
             <UsersRound size={19} strokeWidth={1.8} /><span>Referrals</span>
           </NavLink>

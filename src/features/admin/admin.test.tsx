@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from '@/features/auth/AuthProvider';
 import {
   AdminDashboardPage,
+  AdminGiftCardBrandRatesPage,
   AdminKycDetailPage,
   AdminKycPage,
   AdminTradeDetailPage,
@@ -11,6 +12,7 @@ import {
   AdminTransactionsPage,
   AdminUsersPage,
 } from '@/features/admin';
+import type { AdminGiftCardBrand } from '@/data/admin';
 import type { KycSubmission, TradeSubmission, Transaction, User } from '@/data/types';
 
 const fetchMock = vi.fn();
@@ -75,6 +77,18 @@ const ledgerEntry: Transaction = {
   createdAt: '2026-12-01T10:00:00.000Z',
 };
 
+const appleBrand: AdminGiftCardBrand = {
+  id: 'apple',
+  name: 'Apple Gift Card',
+  category: 'Tech',
+  baseRatePerDollar: 917,
+  markupPercentage: '0.00',
+  ratePerDollar: 917,
+  minUsd: 25,
+  maxUsd: 500,
+  isActive: true,
+};
+
 function apiResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -90,7 +104,7 @@ function imageResponse(status = 200): Response {
 }
 
 function apiRequests() {
-  return fetchMock.mock.calls.filter(([url]) => String(url).startsWith('https://api.danirukexchange.com/'));
+  return fetchMock.mock.calls.filter(([url]) => String(url).startsWith('https://danirukexchange.com/'));
 }
 
 function renderDashboard() {
@@ -116,6 +130,7 @@ function renderAdmin(initialEntry: string) {
           <Route path="/app/admin/kyc/:id" element={<AdminKycDetailPage />} />
           <Route path="/app/admin/transactions" element={<AdminTransactionsPage />} />
           <Route path="/app/admin/users" element={<AdminUsersPage />} />
+          <Route path="/app/admin/gift-card-rates" element={<AdminGiftCardBrandRatesPage />} />
         </Routes>
       </MemoryRouter>
     </AuthProvider>,
@@ -143,7 +158,7 @@ describe('admin access and dashboard', () => {
 
     expect(await screen.findByRole('heading', { name: 'Admins only' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe('https://api.danirukexchange.com/api/v1/auth/me');
+    expect(fetchMock.mock.calls[0][0]).toBe('https://danirukexchange.com/api/v1/auth/me');
   });
 
   it('shows server stats and routes each operations queue', async () => {
@@ -170,6 +185,7 @@ describe('admin access and dashboard', () => {
     expect(screen.getByRole('link', { name: /KYC submissions/ })).toHaveAttribute('href', '/app/admin/kyc');
     expect(screen.getByRole('link', { name: 'Transactions' })).toHaveAttribute('href', '/app/admin/transactions');
     expect(screen.getByRole('link', { name: 'User directory' })).toHaveAttribute('href', '/app/admin/users');
+    expect(screen.getByRole('link', { name: 'Gift-card rates' })).toHaveAttribute('href', '/app/admin/gift-card-rates');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
@@ -213,7 +229,7 @@ describe('trade review workflow', () => {
       headers: expect.objectContaining({ Authorization: 'Bearer test-token' }),
     }));
     expect(apiRequests()[3][0]).toBe(
-      'https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1',
+      'https://danirukexchange.com/api/v1/admin/trade-submissions/sub_1',
     );
   });
 
@@ -237,7 +253,7 @@ describe('trade review workflow', () => {
     expect(screen.queryByRole('button', { name: 'Approve trade' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Decline trade' })).not.toBeInTheDocument();
     const request = apiRequests()[2] as [string, RequestInit];
-    expect(request[0]).toBe('https://api.danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review');
+    expect(request[0]).toBe('https://danirukexchange.com/api/v1/admin/trade-submissions/sub_1/review');
     expect(request[1].method).toBe('POST');
     expect(JSON.parse(String(request[1].body))).toEqual({ approved: true });
     expect(apiRequests()).toHaveLength(3);
@@ -319,7 +335,7 @@ describe('KYC review workflow', () => {
     expect(screen.queryByRole('button', { name: 'Verify KYC' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reject KYC' })).not.toBeInTheDocument();
     const request = apiRequests()[4] as [string, RequestInit];
-    expect(request[0]).toBe('https://api.danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review');
+    expect(request[0]).toBe('https://danirukexchange.com/api/v1/admin/kyc-submissions/kyc_1/review');
     expect(JSON.parse(String(request[1].body))).toEqual({ approved: true });
   });
 
@@ -373,7 +389,7 @@ describe('admin transaction monitor', () => {
     expect(screen.queryByRole('link', { name: /Apple Gift Card/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls[1][0]).toBe(
-      'https://api.danirukexchange.com/api/v1/admin/transactions?page=1&perPage=50',
+      'https://danirukexchange.com/api/v1/admin/transactions?page=1&perPage=50',
     );
   });
 });
@@ -407,6 +423,90 @@ describe('admin user directory', () => {
     expect(within(amina).getByText('Pending')).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    expect(fetchMock.mock.calls[1][0]).toBe('https://api.danirukexchange.com/api/v1/admin/users');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://danirukexchange.com/api/v1/admin/users?page=1&perPage=50');
+  });
+});
+
+describe('admin gift-card rate management', () => {
+  it('previews and saves the base rate and markup, then renders the server response', async () => {
+    const browser = userEvent.setup();
+    const updatedBrand: AdminGiftCardBrand = {
+      ...appleBrand,
+      baseRatePerDollar: 900,
+      markupPercentage: '5.00',
+      ratePerDollar: 945,
+    };
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/gift-card-brands')) return apiResponse([appleBrand]);
+      if (url.endsWith('/admin/gift-card-brands/apple/rate')) return apiResponse(updatedBrand);
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    renderAdmin('/app/admin/gift-card-rates');
+
+    const card = await screen.findByRole('article', { name: 'Apple Gift Card' });
+    expect(card.querySelector('.admin-rate-card__customer')).toHaveTextContent('₦917/$');
+    expect(within(card).getByText('Active')).toBeInTheDocument();
+    expect(within(card).getByText('$25 – $500')).toBeInTheDocument();
+    await browser.click(within(card).getByRole('button', { name: 'Edit Apple Gift Card rate' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Update Apple Gift Card rate' });
+    await browser.clear(within(dialog).getByLabelText('Base rate (NGN per USD)'));
+    await browser.type(within(dialog).getByLabelText('Base rate (NGN per USD)'), '900');
+    await browser.clear(within(dialog).getByLabelText('Markup percentage'));
+    await browser.type(within(dialog).getByLabelText('Markup percentage'), '5.00');
+    expect(within(dialog).getByRole('region', { name: 'New customer rate' })).toHaveTextContent('₦945/$');
+    await browser.type(within(dialog).getByLabelText('Reason (optional)'), '  Weekly rate review  ');
+    await browser.click(within(dialog).getByRole('button', { name: 'Save rate' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Apple Gift Card rate updated.');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(card.querySelector('.admin-rate-card__customer')).toHaveTextContent('₦945/$');
+    expect(within(card).getByText('5.00%')).toBeInTheDocument();
+    const request = apiRequests()[2] as [string, RequestInit];
+    expect(request[0]).toBe('https://danirukexchange.com/api/v1/admin/gift-card-brands/apple/rate');
+    expect(request[1].method).toBe('PUT');
+    expect(JSON.parse(String(request[1].body))).toEqual({
+      baseRatePerDollar: 900,
+      markupPercentage: '5.00',
+      reason: 'Weekly rate review',
+    });
+    expect(apiRequests()).toHaveLength(3);
+  });
+
+  it('rejects invalid input locally and displays API errors without losing edits', async () => {
+    const browser = userEvent.setup();
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/auth/me')) return apiResponse({ user: adminUser });
+      if (url.endsWith('/admin/gift-card-brands')) return apiResponse([appleBrand]);
+      if (url.endsWith('/admin/gift-card-brands/apple/rate')) {
+        return apiResponse({ error: { message: 'Rate update could not be saved.' } }, 422);
+      }
+      throw new Error(`Unexpected request: ${url}`);
+    });
+
+    renderAdmin('/app/admin/gift-card-rates');
+    await browser.click(await screen.findByRole('button', { name: 'Edit Apple Gift Card rate' }));
+    const dialog = screen.getByRole('dialog', { name: 'Update Apple Gift Card rate' });
+    const markup = within(dialog).getByLabelText('Markup percentage');
+    await browser.clear(markup);
+    await browser.type(markup, '100.01');
+    await browser.click(within(dialog).getByRole('button', { name: 'Save rate' }));
+
+    expect(within(dialog).getByText('Enter a percentage from 0 to 100 with at most two decimal places.')).toBeInTheDocument();
+    expect(apiRequests()).toHaveLength(2);
+
+    await browser.clear(markup);
+    await browser.type(markup, '2.25');
+    expect(within(dialog).getByRole('region', { name: 'New customer rate' })).toHaveTextContent('₦938/$');
+    await browser.click(within(dialog).getByRole('button', { name: 'Save rate' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Rate update could not be saved.');
+    expect(markup).toHaveValue('2.25');
+    expect(within(dialog).getByRole('button', { name: 'Save rate' })).toBeEnabled();
+    expect(apiRequests()).toHaveLength(3);
   });
 });

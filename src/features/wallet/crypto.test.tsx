@@ -82,7 +82,7 @@ describe('crypto wallet routes', () => {
     expect(await screen.findByRole('heading', { name: 'Withdrawal successful' })).toBeInTheDocument();
     expect(screen.getByText('Reference: DNR-CRYPTO-OK')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://api.danirukexchange.com/api/v1/wallet/withdraw/crypto',
+      'https://danirukexchange.com/api/v1/wallet/withdraw/crypto',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ asset: 'BTC', address: 'bc1qrecipient', amount: '0.001' }),

@@ -53,7 +53,7 @@ describe('KYC API adapter', () => {
     await expect(getKycSubmission()).resolves.toEqual(pendingSubmission);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/kyc/submission',
+      'https://danirukexchange.com/api/v1/kyc/submission',
       expect.objectContaining({ method: 'GET' }),
     );
   });
@@ -76,7 +76,7 @@ describe('KYC API adapter', () => {
     expect(events).toEqual(['kyc-id-front', 'kyc-selfie', 'submission']);
     expect((fetchMock.mock.calls[0][1].body as FormData).get('file')).toBe(input.idFrontImage);
     expect((fetchMock.mock.calls[1][1].body as FormData).get('file')).toBe(input.selfieImage);
-    expect(fetchMock.mock.calls[2][0]).toBe('https://api.danirukexchange.com/api/v1/kyc/submissions');
+    expect(fetchMock.mock.calls[2][0]).toBe('https://danirukexchange.com/api/v1/kyc/submissions');
     expect(JSON.parse(String(fetchMock.mock.calls[2][1].body))).toEqual({
       fullName: 'Adebayo Okafor',
       dateOfBirth: '1992-04-18',

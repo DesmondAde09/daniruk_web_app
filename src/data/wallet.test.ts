@@ -36,7 +36,7 @@ describe('wallet API adapter', () => {
     await expect(getWallet()).resolves.toEqual(wallet);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/wallet',
+      'https://danirukexchange.com/api/v1/wallet',
       expect.objectContaining({
         method: 'GET',
         headers: { Accept: 'application/json', Authorization: 'Bearer test-token' },
@@ -62,10 +62,10 @@ describe('wallet API adapter', () => {
     await addBankAccount({ bankName: 'GTBank', accountNumber: '0123456789' });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      'https://api.danirukexchange.com/api/v1/banks',
-      'https://api.danirukexchange.com/api/v1/banks/resolve',
-      'https://api.danirukexchange.com/api/v1/wallet/bank-accounts',
-      'https://api.danirukexchange.com/api/v1/wallet/bank-accounts',
+      'https://danirukexchange.com/api/v1/banks',
+      'https://danirukexchange.com/api/v1/banks/resolve',
+      'https://danirukexchange.com/api/v1/wallet/bank-accounts',
+      'https://danirukexchange.com/api/v1/wallet/bank-accounts',
     ]);
     expect(fetchMock.mock.calls[1][1]).toEqual(expect.objectContaining({
       method: 'POST',
@@ -94,7 +94,7 @@ describe('wallet API adapter', () => {
       .resolves.toEqual(transaction);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/wallet/withdraw/ngn',
+      'https://danirukexchange.com/api/v1/wallet/withdraw/ngn',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ bankAccountId: 'bank_123', amountKobo: 500000 }),
@@ -116,7 +116,7 @@ describe('wallet API adapter', () => {
     await expect(confirmNgnDeposit(1_000_000_000)).resolves.toBeUndefined();
 
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://api.danirukexchange.com/api/v1/wallet/deposits/confirm-intent',
+      'https://danirukexchange.com/api/v1/wallet/deposits/confirm-intent',
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ amountKobo: 1_000_000_000 }) }),
     );
   });
@@ -139,7 +139,7 @@ describe('wallet API adapter', () => {
     await transferNgn({ ...recipient, amountKobo: 250000, remark: 'Lunch money' });
 
     expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://api.danirukexchange.com/api/v1/wallet/transfer',
+      'https://danirukexchange.com/api/v1/wallet/transfer',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ ...recipient, amountKobo: 250000, remark: 'Lunch money' }),
@@ -155,7 +155,7 @@ describe('wallet API adapter', () => {
     await expect(withdrawCrypto(input)).resolves.toEqual(transaction);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/wallet/withdraw/crypto',
+      'https://danirukexchange.com/api/v1/wallet/withdraw/crypto',
       expect.objectContaining({ method: 'POST', body: JSON.stringify(input) }),
     );
   });

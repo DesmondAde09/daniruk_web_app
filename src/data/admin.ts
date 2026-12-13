@@ -1,6 +1,6 @@
-import { apiFetch } from '@/lib/api';
+import { apiFetch, queryString } from '@/lib/api';
 import { getCompleteTransactions } from '@/data/transactions';
-import type { ID, KycStatus, KycSubmission, TradeSubmission } from '@/data/types';
+import type { GiftCardBrand, ID, KycStatus, KycSubmission, TradeSubmission } from '@/data/types';
 
 export interface AdminUserRow {
   id: ID;
@@ -20,8 +20,66 @@ export function getAdminStats(): Promise<AdminStats> {
   return apiFetch<AdminStats>('/admin/stats');
 }
 
-export function getAdminUsers(): Promise<AdminUserRow[]> {
-  return apiFetch<AdminUserRow[]>('/admin/users');
+export function getAdminUsers(page?: number, perPage?: number): Promise<AdminUserRow[]> {
+  return apiFetch<AdminUserRow[]>(`/admin/users${queryString({ page, perPage })}`);
+}
+
+export async function getCompleteAdminUsers(): Promise<AdminUserRow[]> {
+  const perPage = 50;
+  const all: AdminUserRow[] = [];
+  const seen = new Set<string>();
+  let page = 1;
+
+  while (true) {
+    const batch = await getAdminUsers(page, perPage);
+    const newItems = batch.filter((user) => !seen.has(user.id));
+    if (page > 1 && batch.length > 0 && newItems.length === 0) {
+      throw new Error('The server returned an invalid paginated response.');
+    }
+    newItems.forEach((user) => {
+      seen.add(user.id);
+      all.push(user);
+    });
+    if (batch.length < perPage) return all;
+    page += 1;
+  }
+}
+
+export interface AdminGiftCardBrand extends GiftCardBrand {
+  baseRatePerDollar: number;
+  markupPercentage: string;
+  isActive: boolean;
+}
+
+export interface AdminGiftCardRateInput {
+  baseRatePerDollar: number;
+  markupPercentage: string;
+  reason?: string;
+}
+
+export function getAdminGiftCardBrands(): Promise<AdminGiftCardBrand[]> {
+  return apiFetch<AdminGiftCardBrand[]>('/admin/gift-card-brands');
+}
+
+export function updateAdminGiftCardBrandRate(
+  id: ID,
+  input: AdminGiftCardRateInput,
+): Promise<AdminGiftCardBrand> {
+  return apiFetch<AdminGiftCardBrand>(
+    `/admin/gift-card-brands/${encodeURIComponent(id)}/rate`,
+    { method: 'PUT', body: input },
+  );
+}
+
+export function calculateGiftCardRate(baseRatePerDollar: number, markupPercentage: string): number | null {
+  if (!Number.isInteger(baseRatePerDollar) || baseRatePerDollar < 1 || baseRatePerDollar > 1_000_000) {
+    return null;
+  }
+  const match = /^(?:100(?:\.0{1,2})?|(\d{1,2})(?:\.(\d{1,2}))?)$/.exec(markupPercentage);
+  if (!match) return null;
+  const [whole, fraction = ''] = markupPercentage.split('.');
+  const markupBasisPoints = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  return Math.floor((baseRatePerDollar * (10_000 + markupBasisPoints) + 5_000) / 10_000);
 }
 
 export type AdminReviewDecision = { approved: true } | { approved: false; reason: string };

@@ -75,7 +75,7 @@ describe('gift-card trade workflow', () => {
 
     expect(await screen.findByRole('heading', { name: 'Card details' })).toBeInTheDocument();
     expect(screen.getByText('This card accepts $10 – $500, inclusive.')).toBeInTheDocument();
-    expect(fetchMock.mock.calls[1][0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://danirukexchange.com/api/v1/trade/brands/apple');
   });
 
   it('validates inclusive bounds, previews and removes files, and reviews only the server quote', async () => {
@@ -118,7 +118,7 @@ describe('gift-card trade workflow', () => {
     expect(screen.getByText('Canada — USD')).toBeInTheDocument();
     expect(screen.getByText('Front & back attached')).toBeInTheDocument();
     const quoteRequest = fetchMock.mock.calls[1] as [string, RequestInit];
-    expect(quoteRequest[0]).toBe('https://api.danirukexchange.com/api/v1/trade/quote');
+    expect(quoteRequest[0]).toBe('https://danirukexchange.com/api/v1/trade/quote');
     expect(JSON.parse(String(quoteRequest[1].body))).toEqual({ brandId: 'apple', amountUsd: 10 });
   });
 
@@ -164,10 +164,10 @@ describe('gift-card trade workflow', () => {
     expect(screen.queryByText(/approved/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View transaction' })).toHaveAttribute('href', '/app/transactions/txn_server_99');
     expect(paths).toEqual([
-      'https://api.danirukexchange.com/api/v1/trade/quote',
-      'https://api.danirukexchange.com/api/v1/files',
-      'https://api.danirukexchange.com/api/v1/files',
-      'https://api.danirukexchange.com/api/v1/trade/submissions',
+      'https://danirukexchange.com/api/v1/trade/quote',
+      'https://danirukexchange.com/api/v1/files',
+      'https://danirukexchange.com/api/v1/files',
+      'https://danirukexchange.com/api/v1/trade/submissions',
     ]);
     expect((fetchMock.mock.calls[1][1].body as FormData).get('kind')).toBe('trade-card-front');
     expect((fetchMock.mock.calls[2][1].body as FormData).get('kind')).toBe('trade-card-back');
@@ -232,7 +232,7 @@ describe('default gift-card presentation', () => {
     expect(await screen.findByRole('heading', { name: 'Card details' })).toBeInTheDocument();
     expect(screen.getByText('Live rate at quote')).toBeInTheDocument();
     expect(screen.getByText('This card accepts $10 – $500, inclusive.')).toBeInTheDocument();
-    expect(fetchMock.mock.calls[1][0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://danirukexchange.com/api/v1/trade/brands/apple');
 
     await user.type(screen.getByRole('spinbutton', { name: 'Card value (USD)' }), '10');
     await user.upload(screen.getByLabelText('Front card image'), new File(['front'], 'front.jpg', { type: 'image/jpeg' }));
@@ -241,7 +241,7 @@ describe('default gift-card presentation', () => {
     expect(await screen.findByRole('heading', { name: 'Review trade' })).toBeInTheDocument();
     expect(await screen.findByText('₦15,000.00')).toBeInTheDocument();
     const quoteRequest = fetchMock.mock.calls[2] as [string, RequestInit];
-    expect(quoteRequest[0]).toBe('https://api.danirukexchange.com/api/v1/trade/quote');
+    expect(quoteRequest[0]).toBe('https://danirukexchange.com/api/v1/trade/quote');
     expect(JSON.parse(String(quoteRequest[1].body))).toEqual({ brandId: 'apple', amountUsd: 10 });
   });
 });

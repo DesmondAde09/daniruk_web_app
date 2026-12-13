@@ -24,7 +24,7 @@ describe('services API adapter', () => {
       { id: 'airtime', name: 'Airtime', tagline: 'Top up your phone' },
     ]);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/services',
+      'https://danirukexchange.com/api/v1/services',
       expect.objectContaining({ method: 'GET' }),
     );
 
@@ -49,10 +49,10 @@ describe('services API adapter', () => {
     })).resolves.toBe('Adebayo Okafor');
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
-      'https://api.danirukexchange.com/api/v1/services/networks',
-      'https://api.danirukexchange.com/api/v1/services/networks/mtn%20primary/data-plans',
-      'https://api.danirukexchange.com/api/v1/services/discos',
-      'https://api.danirukexchange.com/api/v1/services/electricity/verify-meter',
+      'https://danirukexchange.com/api/v1/services/networks',
+      'https://danirukexchange.com/api/v1/services/networks/mtn%20primary/data-plans',
+      'https://danirukexchange.com/api/v1/services/discos',
+      'https://danirukexchange.com/api/v1/services/electricity/verify-meter',
     ]);
     expect(fetchMock.mock.calls[3][1]).toEqual(expect.objectContaining({
       method: 'POST',
@@ -72,7 +72,7 @@ describe('services API adapter', () => {
     })).resolves.toEqual(transaction);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/services/pay',
+      'https://danirukexchange.com/api/v1/services/pay',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({

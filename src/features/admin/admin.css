@@ -263,6 +263,99 @@
   overflow-wrap: anywhere;
 }
 
+.admin-rates-note {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--gold-soft);
+  border-radius: var(--radius);
+  background: var(--gold-pale);
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.admin-rate-success {
+  padding: 12px 16px;
+  border: 1px solid #315c47;
+  border-radius: var(--radius-sm);
+  background: #153126;
+  color: var(--success);
+  font-size: 13px;
+}
+
+.admin-rate-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 18px;
+}
+
+.admin-rate-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.admin-rate-card__header h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.admin-rate-card__header p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.admin-brand-status {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: #262620;
+  color: var(--body);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.admin-brand-status--active {
+  background: #153126;
+  color: var(--success);
+}
+
+.admin-rate-card__customer {
+  color: var(--gold-bright);
+}
+
+.admin-rate-card > .button {
+  margin-top: 20px;
+}
+
+.admin-rate-preview {
+  padding: 16px;
+  border: 1px solid var(--gold-soft);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, var(--gold-pale), var(--paper));
+}
+
+.admin-rate-preview > span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--body);
+  font-size: 12px;
+}
+
+.admin-rate-preview > strong {
+  color: var(--gold-bright);
+  font-family: 'Manrope', 'DM Sans', sans-serif;
+  font-size: 24px;
+}
+
+.admin-rate-preview p {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
 @media (min-width: 800px) {
   .admin-stats {
     grid-template-columns: repeat(4, minmax(0, 1fr));

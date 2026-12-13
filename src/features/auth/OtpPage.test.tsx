@@ -46,7 +46,7 @@ describe('OtpPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Airtime' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/auth/verify-otp',
+      'https://danirukexchange.com/api/v1/auth/verify-otp',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'adebayo@daniruk.app', code: '123456' }),
@@ -66,7 +66,7 @@ describe('OtpPage', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('A new code has been sent');
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/auth/resend-otp',
+      'https://danirukexchange.com/api/v1/auth/resend-otp',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'adebayo@daniruk.app' }),

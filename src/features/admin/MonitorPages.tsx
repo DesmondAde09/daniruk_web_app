@@ -1,5 +1,5 @@
 import { EmptyState, ErrorState, KycBadge, Loading, PageHeader, TransactionRow } from '@/components/ui';
-import { getAdminTransactions, getAdminUsers } from '@/data/admin';
+import { getAdminTransactions, getCompleteAdminUsers } from '@/data/admin';
 import { useAsync } from '@/hooks/useAsync';
 import { AdminGate } from './AdminGate';
 
@@ -44,7 +44,7 @@ export function AdminTransactionsPage() {
 }
 
 function UserDirectory() {
-  const state = useAsync(getAdminUsers);
+  const state = useAsync(getCompleteAdminUsers);
 
   if (state.loading && !state.data) return <Loading label="Loading users…" />;
   if (state.error || !state.data) {

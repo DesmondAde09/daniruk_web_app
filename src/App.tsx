@@ -47,6 +47,7 @@ const AdminKycPage = lazy(() => import('@/features/admin').then((module) => ({ d
 const AdminKycDetailPage = lazy(() => import('@/features/admin').then((module) => ({ default: module.AdminKycDetailPage })));
 const AdminTransactionsPage = lazy(() => import('@/features/admin').then((module) => ({ default: module.AdminTransactionsPage })));
 const AdminUsersPage = lazy(() => import('@/features/admin').then((module) => ({ default: module.AdminUsersPage })));
+const AdminGiftCardBrandRatesPage = lazy(() => import('@/features/admin').then((module) => ({ default: module.AdminGiftCardBrandRatesPage })));
 
 export function App() {
   return (
@@ -96,6 +97,7 @@ export function App() {
               <Route path="kyc/:id" element={<AdminKycDetailPage />} />
               <Route path="transactions" element={<AdminTransactionsPage />} />
               <Route path="users" element={<AdminUsersPage />} />
+              <Route path="gift-card-rates" element={<AdminGiftCardBrandRatesPage />} />
             </Route>
           </Route>
           <Route path="*" element={<NotFoundPage />} />

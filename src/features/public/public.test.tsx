@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { HowItWorksPage, LandingPage, NotFoundPage, PrivacyPage, ServicesPage, SupportPage, TermsPage } from './index';
+import { filterPublicServices, publicServices } from './catalog';
 
 function SignupProbe() {
   const location = useLocation();
@@ -14,6 +15,18 @@ function SignupProbe() {
 }
 
 describe('public acquisition pages', () => {
+  it('hides provider-backed promotions when banking and bills are disabled', () => {
+    expect(filterPublicServices(publicServices, { banking: false, bills: false }).map((service) => service.title)).toEqual([
+      'Gift cards',
+      'NGN wallet',
+    ]);
+    expect(filterPublicServices(publicServices, { banking: true, bills: false }).map((service) => service.title)).toEqual([
+      'Gift cards',
+      'NGN wallet',
+      'Bank transfers',
+    ]);
+  });
+
   it('preserves the airtime destination when a visitor continues to signup', async () => {
     const user = userEvent.setup();
     render(

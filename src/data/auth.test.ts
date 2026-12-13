@@ -40,7 +40,7 @@ describe('auth API adapter', () => {
     await expect(signIn('  ADEBAYO@DANIRUK.APP  ', 'password123')).resolves.toEqual(user);
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/auth/login',
+      'https://danirukexchange.com/api/v1/auth/login',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'adebayo@daniruk.app', password: 'password123' }),
@@ -63,7 +63,7 @@ describe('auth API adapter', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'https://api.danirukexchange.com/api/v1/auth/signup',
+      'https://danirukexchange.com/api/v1/auth/signup',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -77,7 +77,7 @@ describe('auth API adapter', () => {
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://api.danirukexchange.com/api/v1/auth/signup',
+      'https://danirukexchange.com/api/v1/auth/signup',
       expect.objectContaining({
         body: JSON.stringify({
           fullName: 'Adebayo Okafor',
@@ -99,7 +99,7 @@ describe('auth API adapter', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'https://api.danirukexchange.com/api/v1/auth/verify-otp',
+      'https://danirukexchange.com/api/v1/auth/verify-otp',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'adebayo@daniruk.app', code: '123456' }),
@@ -109,7 +109,7 @@ describe('auth API adapter', () => {
     expect(getAuthToken()).toBe('verified-token');
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://api.danirukexchange.com/api/v1/auth/resend-otp',
+      'https://danirukexchange.com/api/v1/auth/resend-otp',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'adebayo@daniruk.app' }),
@@ -128,7 +128,7 @@ describe('auth API adapter', () => {
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      'https://api.danirukexchange.com/api/v1/auth/forgot-password',
+      'https://danirukexchange.com/api/v1/auth/forgot-password',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'adebayo@daniruk.app' }),
@@ -137,7 +137,7 @@ describe('auth API adapter', () => {
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      'https://api.danirukexchange.com/api/v1/auth/reset-password',
+      'https://danirukexchange.com/api/v1/auth/reset-password',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({
@@ -160,7 +160,7 @@ describe('auth API adapter', () => {
     await expect(signOut()).rejects.toThrow('Server unavailable');
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/auth/logout',
+      'https://danirukexchange.com/api/v1/auth/logout',
       expect.objectContaining({
         method: 'POST',
         headers: {
@@ -182,7 +182,7 @@ describe('auth API adapter', () => {
     await expect(getSession()).resolves.toEqual(user);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/auth/me',
+      'https://danirukexchange.com/api/v1/auth/me',
       expect.objectContaining({
         method: 'GET',
         headers: { Accept: 'application/json', Authorization: 'Bearer session-token' },

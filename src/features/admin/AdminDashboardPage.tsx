@@ -51,6 +51,7 @@ function Dashboard() {
           </Link>
           <Link to="/app/admin/transactions">Transactions</Link>
           <Link to="/app/admin/users">User directory</Link>
+          <Link to="/app/admin/gift-card-rates">Gift-card rates</Link>
         </nav>
       </section>
     </>

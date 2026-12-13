@@ -25,7 +25,7 @@ describe('browser file uploads', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, request] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('https://api.danirukexchange.com/api/v1/files');
+    expect(url).toBe('https://danirukexchange.com/api/v1/files');
     expect(request.method).toBe('POST');
     expect(request.headers).toEqual({
       Accept: 'application/json',

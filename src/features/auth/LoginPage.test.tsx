@@ -52,7 +52,7 @@ describe('LoginPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Airtime' })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://api.danirukexchange.com/api/v1/auth/login',
+      'https://danirukexchange.com/api/v1/auth/login',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ email: 'adebayo@daniruk.app', password: 'password123' }),

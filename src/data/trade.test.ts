@@ -53,10 +53,10 @@ describe('trade API adapter', () => {
     await expect(getGiftCardBrand(brand.id)).resolves.toEqual(brand);
     await expect(getTradeQuote(brand.id, 50)).resolves.toEqual(quote);
 
-    expect(request(0)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands');
-    expect(request(1)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple%2Fus');
+    expect(request(0)[0]).toBe('https://danirukexchange.com/api/v1/trade/brands');
+    expect(request(1)[0]).toBe('https://danirukexchange.com/api/v1/trade/brands/apple%2Fus');
     expect(request(2)).toEqual([
-      'https://api.danirukexchange.com/api/v1/trade/quote',
+      'https://danirukexchange.com/api/v1/trade/quote',
       expect.objectContaining({
         method: 'POST',
         body: JSON.stringify({ brandId: brand.id, amountUsd: 50 }),
@@ -90,7 +90,7 @@ describe('trade API adapter', () => {
     expect(events).toEqual(['trade-card-front', 'trade-card-back', 'submission']);
     expect((request(0)[1].body as FormData).get('file')).toBe(front);
     expect((request(1)[1].body as FormData).get('file')).toBe(back);
-    expect(request(2)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/submissions');
+    expect(request(2)[0]).toBe('https://danirukexchange.com/api/v1/trade/submissions');
     expect(JSON.parse(String(request(2)[1].body))).toEqual({
       brandId: brand.id,
       amountUsd: 50,
@@ -119,7 +119,7 @@ describe('default gift-card catalogue', () => {
       minUsd: 10,
       maxUsd: 500,
     });
-    expect(request(1)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple');
+    expect(request(1)[0]).toBe('https://danirukexchange.com/api/v1/trade/brands/apple');
   });
 
   it('uses the live catalogue whenever it has brands', async () => {

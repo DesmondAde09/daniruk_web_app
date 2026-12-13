@@ -348,3 +348,54 @@ test('admin card and identity images load with the admin bearer token', async ({
   expect(imageRequests).toHaveLength(4);
   for (const request of imageRequests) expect(request.authorization).toBe('Bearer admin-image-token');
 });
+
+
+test('admins can preview and update marked-up gift-card rates', async ({ page }) => {
+  const admin = { id: 'usr_admin', fullName: 'Admin User', email: 'admin@example.com', avatarInitials: 'AU', referralCode: 'ADMIN', role: 'admin' };
+  const brand = { id: 'apple', name: 'Apple Gift Card', category: 'Tech', baseRatePerDollar: 917, markupPercentage: '0.00', ratePerDollar: 917, minUsd: 25, maxUsd: 500, isActive: true };
+  let updateBody: unknown;
+  await page.addInitScript(() => localStorage.setItem('daniruk.session', 'admin-rate-token'));
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/v1/admin/gift-card-brands/apple/rate' && request.method() === 'PUT') {
+      updateBody = request.postDataJSON();
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...brand, baseRatePerDollar: 900, markupPercentage: '5.00', ratePerDollar: 945 }),
+      });
+      return;
+    }
+    const resources: Record<string, unknown> = {
+      '/api/v1/auth/me': { user: admin },
+      '/api/v1/notifications/unread-count': { count: 0 },
+      '/api/v1/admin/gift-card-brands': [brand],
+    };
+    const body = resources[path];
+    await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
+  });
+
+  await page.goto('/app/admin/gift-card-rates');
+  const card = page.getByRole('article', { name: 'Apple Gift Card' });
+  await expect(card).toBeVisible();
+  await expect(card.locator('.admin-rate-card__customer')).toHaveText('₦917/$');
+  await card.getByRole('button', { name: 'Edit Apple Gift Card rate' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Update Apple Gift Card rate' });
+  await dialog.getByLabel('Base rate (NGN per USD)').fill('900');
+  await dialog.getByLabel('Markup percentage').fill('5.00');
+  await expect(dialog.getByRole('region', { name: 'New customer rate' })).toContainText('₦945/$');
+  await dialog.getByLabel('Reason (optional)').fill('Weekly rate review');
+  await dialog.getByRole('button', { name: 'Save rate' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Apple Gift Card rate updated.');
+  await expect(card.locator('.admin-rate-card__customer')).toHaveText('₦945/$');
+  await expect(card.getByText('5.00%')).toBeVisible();
+  expect(updateBody).toEqual({ baseRatePerDollar: 900, markupPercentage: '5.00', reason: 'Weekly rate review' });
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+});
