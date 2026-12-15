@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { Button, EmptyState, ErrorState, PageHeader, SelectField, TextField } from '@/components/ui';
-import { GiftCardDisclaimer } from '@/components/GiftCardDisclaimer';
 import { GiftCardLogo } from '@/components/GiftCardLogo';
 import { getGiftCardCatalog, getTradeCategories, getTradeRegions, type GiftCardCatalogFilters } from '@/data/trade';
 import type { GiftCardCatalogBrand } from '@/data/types';
@@ -41,7 +40,6 @@ function BrandCard({ brand }: { brand: GiftCardCatalogBrand }) {
       ) : (
         <div className="trade-brand-card__main">{content}</div>
       )}
-      {brand.disclaimer && <GiftCardDisclaimer disclaimer={brand.disclaimer} className="trade-brand-card__terms" />}
     </article>
   );
 }

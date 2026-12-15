@@ -131,7 +131,7 @@ describe('gift-card trade workflow', () => {
 
     expect(await screen.findByRole('heading', { name: 'Card details' })).toBeInTheDocument();
     expect(screen.getByText('This card accepts $10 – $500, inclusive.')).toBeInTheDocument();
-    expect(screen.getByText('Provider terms apply to this card.')).toBeInTheDocument();
+    expect(screen.queryByText('Provider terms apply to this card.')).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'United States' })).toBeChecked();
   });
 
@@ -246,18 +246,14 @@ describe('gift-card trade workflow', () => {
     expect(await screen.findByRole('link', { name: /Apple Gift Card/ })).toBeInTheDocument();
   });
 
-  it('contains provider terms in an accessible disclosure without rendering raw markup', async () => {
-    const user = userEvent.setup();
+  it('does not expose provider terms in the customer catalog', async () => {
     mockCatalogApi([{ ...apple, disclaimer: '<p><strong>Provider terms.</strong> Regional restrictions apply.</p>' }]);
     renderTrade();
-    await screen.findByRole('link', { name: /Apple Gift Card/ });
+    const card = await screen.findByRole('article', { name: 'Apple Gift Card' });
 
-    const terms = screen.getByRole('group', { name: 'Card terms' });
-    expect(terms).not.toHaveAttribute('open', '');
-    expect(terms).toHaveTextContent('Provider terms. Regional restrictions apply.');
-    expect(terms).not.toHaveTextContent('<p>');
-    await user.click(screen.getByText('View card terms'));
-    expect(terms).toHaveAttribute('open', '');
+    expect(card).not.toHaveTextContent('Provider terms');
+    expect(screen.queryByRole('group', { name: 'Card terms' })).not.toBeInTheDocument();
+    expect(screen.queryByText('View card terms')).not.toBeInTheDocument();
   });
 
   it('falls back to initials when a provider logo fails and disables unavailable brands', async () => {

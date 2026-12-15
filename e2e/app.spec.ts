@@ -470,7 +470,7 @@ test('admins can import, create, fully edit, and delete gift-card brands with re
   await expectNoHorizontalOverflow(page);
 });
 
-test('gift-card catalog cards stay stable while loading and contain long provider terms', async ({ page }) => {
+test('gift-card catalog cards hide provider terms and stay stable while loading', async ({ page }) => {
   const providerTerms = '<p><strong>Provider terms.</strong> Reward availability, denominations, branding, and redemption rules may vary by region.</p>'.repeat(30);
   const brands = [
     { id: 'dicks', name: "DICK'S Sporting Goods", category: 'Other', buyingRatePerDollar: 306, minUsd: 1, maxUsd: 500, currencies: ['USD'], disclaimer: providerTerms },
@@ -513,14 +513,9 @@ test('gift-card catalog cards stay stable while loading and contain long provide
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();
   expect(accessibility.violations).toEqual([]);
-  const terms = grid.locator('.trade-brand-card').first().getByRole('group', { name: 'Card terms' });
-  await expect(terms).not.toHaveAttribute('open', '');
-  await terms.getByText('View card terms').click();
-  await expect(terms).toHaveAttribute('open', '');
-  await expect(terms.locator('.gift-card-disclaimer__content')).toBeVisible();
-  expect(await terms.locator('.gift-card-disclaimer__content').evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-  expect((await grid.boundingBox())!.height).toBeLessThanOrEqual(440);
-  await terms.getByText('View card terms').click();
+  await expect(grid.getByRole('group', { name: 'Card terms' })).toHaveCount(0);
+  await expect(grid.getByText('View card terms')).toHaveCount(0);
+  await expect(grid).not.toContainText('Provider terms');
   await expectNoHorizontalOverflow(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);

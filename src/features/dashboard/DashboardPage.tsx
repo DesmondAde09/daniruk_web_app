@@ -118,7 +118,6 @@ export function DashboardPage() {
                     <span className={brand.isTradingEligible ? 'dashboard-featured__rate' : 'dashboard-featured__unavailable'}>
                       {brand.isTradingEligible ? brand.buyingRatePerDollar > 0 ? `₦${brand.buyingRatePerDollar.toLocaleString('en-NG')}/$` : 'Live rate at quote' : 'Currently unavailable'}
                     </span>
-                    {brand.disclaimer && <small className="dashboard-featured__disclaimer">{brand.disclaimer}</small>}
                   </>
                 );
                 return brand.isTradingEligible ? (

@@ -49,6 +49,7 @@ const featuredBrand: GiftCardCatalogBrand = {
   isTradingEligible: true,
   isFeatured: true,
   featuredSortOrder: 1,
+  disclaimer: 'Provider terms should stay private.',
 };
 const unavailableBrand: GiftCardCatalogBrand = {
   ...featuredBrand,
@@ -100,6 +101,7 @@ describe('dashboard', () => {
     expect(await within(featured).findByRole('link', { name: /Apple Gift Card/ })).toHaveAttribute('href', '/app/trade/apple');
     expect(within(featured).getByRole('article', { name: 'Steam Gift Card, unavailable' })).toHaveTextContent('Currently unavailable');
     expect(within(featured).queryByRole('link', { name: /Steam Gift Card/ })).not.toBeInTheDocument();
+    expect(featured).not.toHaveTextContent('Provider terms should stay private.');
     expect(screen.getByRole('link', { name: /Refer and earn/ })).toHaveAttribute('href', '/app/referrals');
     expect(screen.getByText('Transaction 1')).toBeInTheDocument();
     expect(screen.getByText('Transaction 3')).toBeInTheDocument();
