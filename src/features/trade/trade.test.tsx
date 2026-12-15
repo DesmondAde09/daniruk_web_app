@@ -246,6 +246,20 @@ describe('gift-card trade workflow', () => {
     expect(await screen.findByRole('link', { name: /Apple Gift Card/ })).toBeInTheDocument();
   });
 
+  it('contains provider terms in an accessible disclosure without rendering raw markup', async () => {
+    const user = userEvent.setup();
+    mockCatalogApi([{ ...apple, disclaimer: '<p><strong>Provider terms.</strong> Regional restrictions apply.</p>' }]);
+    renderTrade();
+    await screen.findByRole('link', { name: /Apple Gift Card/ });
+
+    const terms = screen.getByRole('group', { name: 'Card terms' });
+    expect(terms).not.toHaveAttribute('open', '');
+    expect(terms).toHaveTextContent('Provider terms. Regional restrictions apply.');
+    expect(terms).not.toHaveTextContent('<p>');
+    await user.click(screen.getByText('View card terms'));
+    expect(terms).toHaveAttribute('open', '');
+  });
+
   it('falls back to initials when a provider logo fails and disables unavailable brands', async () => {
     const unavailable = { ...steam, name: 'Unavailable Steam', isTradingEligible: false, imageUrl: 'https://images.example.com/broken.png' };
     mockCatalogApi([apple, unavailable]);

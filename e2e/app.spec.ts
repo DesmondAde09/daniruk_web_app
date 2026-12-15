@@ -469,3 +469,72 @@ test('admins can import, create, fully edit, and delete gift-card brands with re
   await page.setViewportSize({ width: 390, height: 844 });
   await expectNoHorizontalOverflow(page);
 });
+
+test('gift-card catalog cards stay stable while loading and contain long provider terms', async ({ page }) => {
+  const providerTerms = '<p><strong>Provider terms.</strong> Reward availability, denominations, branding, and redemption rules may vary by region.</p>'.repeat(30);
+  const brands = [
+    { id: 'dicks', name: "DICK'S Sporting Goods", category: 'Other', buyingRatePerDollar: 306, minUsd: 1, maxUsd: 500, currencies: ['USD'], disclaimer: providerTerms },
+    { id: 'mastercard', name: 'Virtual Prepaid Mastercard Canada', category: 'Prepaid', buyingRatePerDollar: 206, minUsd: 1, maxUsd: 500, currencies: ['CAD'], disclaimer: providerTerms },
+    { id: 'walgreens', name: 'Walgreens', category: 'Other', buyingRatePerDollar: 102, minUsd: 5, maxUsd: 500, currencies: ['USD'], disclaimer: providerTerms },
+  ].map((brand) => ({
+    categoryId: 'other', imageUrl: null, imageFallback: 'GC', ratePerDollar: brand.buyingRatePerDollar,
+    sellingRatePerDollar: null, countries: [], isActive: true, isTradingEnabled: true,
+    isTradingEligible: true, isFeatured: false, featuredSortOrder: 0, ...brand,
+  }));
+  let pauseCatalog = false;
+  let releaseCatalog!: () => void;
+  const catalogGate = new Promise<void>((resolve) => { releaseCatalog = resolve; });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.addInitScript(() => localStorage.setItem('daniruk.session', 'catalog-layout-token'));
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/v1/trade/catalog' && pauseCatalog) await catalogGate;
+    const resources: Record<string, unknown> = {
+      '/api/v1/auth/me': { user: { id: 'usr_catalog', fullName: 'Catalog User', email: 'catalog@example.com', avatarInitials: 'CU', referralCode: 'CATALOG', role: 'user' } },
+      '/api/v1/notifications/unread-count': { count: 0 },
+      '/api/v1/trade/catalog': { data: brands, meta: { current_page: 1, last_page: 1, per_page: 12, total: brands.length } },
+      '/api/v1/trade/categories': [{ id: 'other', name: 'Other', isActive: true, sortOrder: 1, brandCount: 3 }],
+      '/api/v1/trade/regions': [],
+    };
+    const body = resources[path];
+    await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
+  });
+
+  await page.goto('/app/trade');
+  const grid = page.getByRole('region', { name: 'Gift-card brands' });
+  await expect(grid.locator('.trade-brand-card')).toHaveCount(3);
+  const loadedHeight = (await grid.locator('.trade-brand-card').first().boundingBox())!.height;
+  for (const card of await grid.locator('.trade-brand-card').all()) {
+    const bounds = (await card.boundingBox())!;
+    expect(bounds.height).toBeLessThanOrEqual(300);
+    expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  }
+  const accessibility = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(accessibility.violations).toEqual([]);
+  const terms = grid.locator('.trade-brand-card').first().getByRole('group', { name: 'Card terms' });
+  await expect(terms).not.toHaveAttribute('open', '');
+  await terms.getByText('View card terms').click();
+  await expect(terms).toHaveAttribute('open', '');
+  await expect(terms.locator('.gift-card-disclaimer__content')).toBeVisible();
+  expect(await terms.locator('.gift-card-disclaimer__content').evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  expect((await grid.boundingBox())!.height).toBeLessThanOrEqual(440);
+  await terms.getByText('View card terms').click();
+  await expectNoHorizontalOverflow(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoHorizontalOverflow(page);
+
+  await page.setViewportSize({ width: 1280, height: 900 });
+  pauseCatalog = true;
+  await page.getByRole('searchbox', { name: 'Search brands or categories' }).fill('DICK');
+  await page.getByRole('button', { name: 'Search gift-card brands' }).click();
+  const loadingGrid = page.locator('.trade-brand-grid--loading');
+  await expect(loadingGrid).toBeVisible();
+  await expect(loadingGrid).toHaveAttribute('role', 'status');
+  await expect(loadingGrid).toHaveAttribute('aria-label', 'Loading gift-card brands');
+  await expect(loadingGrid.locator('.trade-brand-card--loading')).toHaveCount(6);
+  expect((await loadingGrid.locator('.trade-brand-card--loading').first().boundingBox())!.height).toBe(loadedHeight);
+  releaseCatalog();
+  await expect(grid.locator('.trade-brand-card')).toHaveCount(3);
+});

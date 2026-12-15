@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
-import { Button, EmptyState, ErrorState, Loading, PageHeader, SelectField, TextField } from '@/components/ui';
+import { Button, EmptyState, ErrorState, PageHeader, SelectField, TextField } from '@/components/ui';
+import { GiftCardDisclaimer } from '@/components/GiftCardDisclaimer';
 import { GiftCardLogo } from '@/components/GiftCardLogo';
 import { getGiftCardCatalog, getTradeCategories, getTradeRegions, type GiftCardCatalogFilters } from '@/data/trade';
 import type { GiftCardCatalogBrand } from '@/data/types';
@@ -31,13 +32,33 @@ function BrandCard({ brand }: { brand: GiftCardCatalogBrand }) {
       <span className="trade-brand-card__rate">{formatRate(brand.buyingRatePerDollar)}</span>
       <span className="trade-brand-card__range">${brand.minUsd} – ${brand.maxUsd} per card · {brand.currencies.join(', ')}</span>
       {!brand.isTradingEligible && <span className="trade-brand-card__unavailable">Currently unavailable for trading</span>}
-      {brand.disclaimer && <span className="trade-brand-card__disclaimer">{brand.disclaimer}</span>}
     </>
   );
-  return brand.isTradingEligible ? (
-    <Link className="trade-brand-card" to={`/app/trade/${encodeURIComponent(brand.id)}`}>{content}</Link>
-  ) : (
-    <article className="trade-brand-card trade-brand-card--disabled" aria-label={`${brand.name}, unavailable`}>{content}</article>
+  return (
+    <article className={`trade-brand-card${brand.isTradingEligible ? '' : ' trade-brand-card--disabled'}`} aria-label={brand.isTradingEligible ? brand.name : `${brand.name}, unavailable`}>
+      {brand.isTradingEligible ? (
+        <Link className="trade-brand-card__main" to={`/app/trade/${encodeURIComponent(brand.id)}`}>{content}</Link>
+      ) : (
+        <div className="trade-brand-card__main">{content}</div>
+      )}
+      {brand.disclaimer && <GiftCardDisclaimer disclaimer={brand.disclaimer} className="trade-brand-card__terms" />}
+    </article>
+  );
+}
+
+function BrandGridLoading() {
+  return (
+    <section className="trade-brand-grid trade-brand-grid--loading" role="status" aria-label="Loading gift-card brands">
+      {Array.from({ length: 6 }, (_, index) => (
+        <div className="trade-brand-card trade-brand-card--loading" aria-hidden="true" key={index}>
+          <div className="trade-brand-card__main">
+            <div className="trade-brand-card__heading"><span className="trade-brand-card__skeleton trade-brand-card__skeleton--logo" /><span className="trade-brand-card__skeleton trade-brand-card__skeleton--name" /></div>
+            <span className="trade-brand-card__skeleton trade-brand-card__skeleton--rate" />
+            <span className="trade-brand-card__skeleton trade-brand-card__skeleton--range" />
+          </div>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -78,14 +99,14 @@ export function TradeBrandsPage() {
         <label className="trade-trading-filter"><input type="checkbox" checked={filters.trading === 1} onChange={(event) => updateFilter({ trading: event.target.checked ? 1 : undefined })} /><span>Only cards available to trade</span></label>
       </section>
       {brands.loading && !brands.data ? (
-        <Loading label="Loading gift-card brands…" />
+        <BrandGridLoading />
       ) : brands.error || !brands.data ? (
         <ErrorState title="Couldn't load brands" message={brands.error ?? 'Please try again.'} onRetry={brands.reload} />
       ) : visibleBrands.length === 0 ? (
         <EmptyState title="No matching brands" message="Try another search or clear the availability filters." action={<Button variant="secondary" onClick={() => { setQuery(''); setFilters({ page: 1, perPage: 12 }); }}>Clear filters</Button>} />
       ) : (
         <>
-          <section className="trade-brand-grid" aria-label="Gift-card brands">{visibleBrands.map((brand) => <BrandCard brand={brand} key={brand.id} />)}</section>
+          <section className="trade-brand-grid" role="region" aria-label="Gift-card brands">{visibleBrands.map((brand) => <BrandCard brand={brand} key={brand.id} />)}</section>
           {brands.data.meta.last_page > 1 && (
             <nav className="trade-pagination" aria-label="Gift-card catalog pages">
               <Button variant="secondary" disabled={brands.data.meta.current_page <= 1 || brands.loading} onClick={() => updateFilter({ page: brands.data!.meta.current_page - 1 })}>Previous</Button>

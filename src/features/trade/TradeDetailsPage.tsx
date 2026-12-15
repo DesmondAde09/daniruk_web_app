@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, ErrorState, Loading, PageHeader, TextField } from '@/components/ui';
+import { GiftCardDisclaimer } from '@/components/GiftCardDisclaimer';
 import { GiftCardLogo } from '@/components/GiftCardLogo';
 import { getGiftCardCatalogBrand } from '@/data/trade';
 import type { GiftCardCatalogBrand } from '@/data/types';
@@ -72,7 +73,7 @@ function DetailsForm({ brand }: { brand: GiftCardCatalogBrand }) {
         </span>
         <p className="trade-selected-brand__range">This card accepts ${brand.minUsd} – ${brand.maxUsd}, inclusive.</p>
         {!brand.isTradingEligible && <p className="trade-selected-brand__unavailable" role="alert">This brand is currently unavailable for new quotes.</p>}
-        {brand.disclaimer && <p className="trade-selected-brand__disclaimer">{brand.disclaimer}</p>}
+        {brand.disclaimer && <GiftCardDisclaimer disclaimer={brand.disclaimer} className="trade-selected-brand__disclaimer" />}
       </section>
       <form className="card trade-form" onSubmit={(event) => { event.preventDefault(); continueToReview(); }} noValidate>
         <fieldset className="trade-regions">
