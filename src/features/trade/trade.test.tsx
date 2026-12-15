@@ -1,8 +1,8 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { TradeBrandsPage, TradeDetailsPage, TradeReviewPage, TradeSuccessPage } from '@/features/trade';
-import type { GiftCardBrand, Transaction } from '@/data/types';
+import type { GiftCardCatalogBrand, Transaction } from '@/data/types';
 
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
@@ -12,21 +12,46 @@ Object.defineProperty(URL, 'createObjectURL', {
 });
 Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() });
 
-const apple: GiftCardBrand = {
+const apple: GiftCardCatalogBrand = {
   id: 'apple',
   name: 'Apple Gift Card',
   category: 'Shopping',
+  categoryId: 'shopping',
+  imageUrl: 'https://images.example.com/apple.png',
+  imageFallback: 'AG',
   ratePerDollar: 1425,
+  buyingRatePerDollar: 1425,
+  sellingRatePerDollar: 1500,
   minUsd: 10,
   maxUsd: 500,
+  countries: [
+    { id: '2', name: 'United States', imageUrl: null },
+    { id: '3', name: 'Canada', imageUrl: null },
+  ],
+  currencies: ['USD', 'CAD'],
+  isActive: true,
+  isTradingEnabled: true,
+  isTradingEligible: true,
+  isFeatured: true,
+  featuredSortOrder: 1,
+  disclaimer: 'Provider terms apply to this card.',
 };
-const steam: GiftCardBrand = {
+const steam: GiftCardCatalogBrand = {
+  ...apple,
   id: 'steam',
   name: 'Steam Gift Card',
   category: 'Gaming',
+  categoryId: 'gaming',
+  imageUrl: null,
+  imageFallback: 'SG',
   ratePerDollar: 1200,
+  buyingRatePerDollar: 1200,
   minUsd: 5,
   maxUsd: 250,
+  countries: [{ id: '4', name: 'United Kingdom', imageUrl: null }],
+  currencies: ['GBP'],
+  isFeatured: false,
+  disclaimer: undefined,
 };
 
 function apiResponse(body: unknown, status = 200): Response {
@@ -35,6 +60,10 @@ function apiResponse(body: unknown, status = 200): Response {
     status,
     text: vi.fn().mockResolvedValue(JSON.stringify(body)),
   } as unknown as Response;
+}
+
+function page(data: GiftCardCatalogBrand[], lastPage = 1) {
+  return { data, meta: { current_page: 1, last_page: lastPage, per_page: 12, total: data.length } };
 }
 
 function renderTrade(initialEntry: string | { pathname: string; state: unknown } = '/app/trade') {
@@ -50,44 +79,71 @@ function renderTrade(initialEntry: string | { pathname: string; state: unknown }
   );
 }
 
+function mockCatalogApi(initialBrands = [apple, steam]) {
+  fetchMock.mockImplementation(async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith('/trade/categories')) return apiResponse([
+      { id: 'shopping', name: 'Shopping', isActive: true, sortOrder: 1, brandCount: 1 },
+      { id: 'gaming', name: 'Gaming', isActive: true, sortOrder: 2, brandCount: 1 },
+    ]);
+    if (url.pathname.endsWith('/trade/regions')) return apiResponse([
+      { id: '2', name: 'United States', imageUrl: null, isActive: true, brandCount: 1 },
+      { id: '3', name: 'Canada', imageUrl: null, isActive: true, brandCount: 1 },
+      { id: '4', name: 'United Kingdom', imageUrl: null, isActive: true, brandCount: 1 },
+    ]);
+    if (url.pathname.endsWith('/trade/catalog')) {
+      const search = url.searchParams.get('search')?.toLowerCase();
+      const category = url.searchParams.get('category');
+      const trading = url.searchParams.get('trading');
+      const filtered = initialBrands.filter((brand) =>
+        (!search || brand.name.toLowerCase().includes(search) || brand.category.toLowerCase().includes(search)) &&
+        (!category || brand.categoryId === category) &&
+        (!trading || brand.isTradingEligible),
+      );
+      return apiResponse(page(filtered));
+    }
+    throw new Error(`Unexpected request: ${input}`);
+  });
+}
+
 beforeEach(() => {
   fetchMock.mockReset();
   localStorage.setItem('daniruk.session', 'test-token');
 });
 
 describe('gift-card trade workflow', () => {
-  it('searches brands by category and routes a selected brand to its live details', async () => {
+  it('searches through the server catalog and routes a selected brand to its live details', async () => {
     const user = userEvent.setup();
-    fetchMock
-      .mockResolvedValueOnce(apiResponse([apple, steam]))
-      .mockResolvedValueOnce(apiResponse(apple));
+    mockCatalogApi();
     renderTrade();
 
     expect(await screen.findByRole('link', { name: /Apple Gift Card/ })).toBeInTheDocument();
     await user.type(screen.getByRole('searchbox', { name: 'Search brands or categories' }), 'gaming');
+    await user.click(screen.getByRole('button', { name: 'Search gift-card brands' }));
 
+    expect(await screen.findByRole('link', { name: /Steam Gift Card/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Apple Gift Card/ })).not.toBeInTheDocument();
-    const steamLink = screen.getByRole('link', { name: /Steam Gift Card/ });
-    expect(steamLink).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('search=gaming'))).toBe(true);
 
     await user.clear(screen.getByRole('searchbox', { name: 'Search brands or categories' }));
-    await user.click(screen.getByRole('link', { name: /Apple Gift Card/ }));
+    await user.click(screen.getByRole('button', { name: 'Search gift-card brands' }));
+    await user.click(await screen.findByRole('link', { name: /Apple Gift Card/ }));
 
     expect(await screen.findByRole('heading', { name: 'Card details' })).toBeInTheDocument();
     expect(screen.getByText('This card accepts $10 – $500, inclusive.')).toBeInTheDocument();
-    expect(fetchMock.mock.calls[1][0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple');
+    expect(screen.getByText('Provider terms apply to this card.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'United States' })).toBeChecked();
   });
 
   it('validates inclusive bounds, previews and removes files, and reviews only the server quote', async () => {
     const user = userEvent.setup();
-    fetchMock
-      .mockResolvedValueOnce(apiResponse(apple))
-      .mockResolvedValueOnce(apiResponse({
-        brandId: 'apple',
-        amountUsd: 10,
-        ratePerDollar: 1,
-        payoutKobo: 6_543_210,
-      }));
+    mockCatalogApi([apple]);
+    fetchMock.mockImplementation(async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname.endsWith('/trade/catalog')) return apiResponse(page([apple]));
+      if (url.pathname.endsWith('/trade/quote')) return apiResponse({ brandId: 'apple', amountUsd: 10, ratePerDollar: 1, payoutKobo: 6_543_210 });
+      throw new Error(`Unexpected request: ${input}`);
+    });
     renderTrade('/app/trade/apple');
     expect(await screen.findByText('This card accepts $10 – $500, inclusive.')).toBeInTheDocument();
 
@@ -108,14 +164,14 @@ describe('gift-card trade workflow', () => {
     await user.upload(screen.getByLabelText('Back card image (optional)'), back);
     await user.clear(screen.getByRole('spinbutton', { name: 'Card value (USD)' }));
     await user.type(screen.getByRole('spinbutton', { name: 'Card value (USD)' }), '10');
-    await user.click(screen.getByRole('radio', { name: 'Canada — USD' }));
+    await user.click(screen.getByRole('radio', { name: 'Canada' }));
     await user.type(screen.getByRole('textbox', { name: 'Card code (optional)' }), 'CARD-123');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 
     expect(await screen.findByRole('heading', { name: 'Review trade' })).toBeInTheDocument();
     expect(await screen.findByText('₦65,432.10')).toBeInTheDocument();
     expect(screen.queryByText('₦14,250.00')).not.toBeInTheDocument();
-    expect(screen.getByText('Canada — USD')).toBeInTheDocument();
+    expect(screen.getByText('Canada')).toBeInTheDocument();
     expect(screen.getByText('Front & back attached')).toBeInTheDocument();
     const quoteRequest = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(quoteRequest[0]).toBe('https://api.danirukexchange.com/api/v1/trade/quote');
@@ -139,19 +195,14 @@ describe('gift-card trade workflow', () => {
     const paths: string[] = [];
     fetchMock.mockImplementation(async (url: string, init: RequestInit) => {
       paths.push(url);
-      if (url.endsWith('/trade/quote')) {
-        return apiResponse({ brandId: 'apple', amountUsd: 50, ratePerDollar: 1, payoutKobo: 6_543_210 });
-      }
+      if (url.endsWith('/trade/quote')) return apiResponse({ brandId: 'apple', amountUsd: 50, ratePerDollar: 1, payoutKobo: 6_543_210 });
       if (url.endsWith('/files')) {
         const form = init.body as FormData;
         return apiResponse({ fileId: form.get('kind') === 'trade-card-front' ? 'server-front-id' : 'server-back-id' });
       }
       return apiResponse({ submission: { id: 'sub_server_99' }, transaction: serverTransaction });
     });
-    renderTrade({
-      pathname: '/app/trade/review',
-      state: { brand: apple, amountUsd: 50, region: 'GB', frontImage: front, backImage: back },
-    });
+    renderTrade({ pathname: '/app/trade/review', state: { brand: apple, amountUsd: 50, region: 'United Kingdom', frontImage: front, backImage: back } });
 
     await user.click(await screen.findByRole('button', { name: 'Confirm trade' }));
     expect(screen.getByRole('dialog', { name: 'Confirm your trade' })).toBeInTheDocument();
@@ -174,24 +225,45 @@ describe('gift-card trade workflow', () => {
     expect(JSON.parse(String(fetchMock.mock.calls[3][1].body))).toEqual({
       brandId: 'apple',
       amountUsd: 50,
-      region: 'GB',
+      region: 'United Kingdom',
       frontImageId: 'server-front-id',
       backImageId: 'server-back-id',
     });
   });
 
-  it('filters the catalogue with server-provided category names', async () => {
+  it('uses server-provided category filters and trading availability', async () => {
     const user = userEvent.setup();
-    fetchMock.mockResolvedValueOnce(apiResponse([apple, steam]));
+    mockCatalogApi();
     renderTrade();
     await screen.findByRole('link', { name: /Apple Gift Card/ });
 
-    await user.click(screen.getByRole('button', { name: 'Gaming' }));
+    await user.click(screen.getByRole('button', { name: 'Gaming 1' }));
+    expect(await screen.findByRole('link', { name: /Steam Gift Card/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /Apple Gift Card/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Steam Gift Card/ })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('category=gaming'))).toBe(true);
 
     await user.click(screen.getByRole('button', { name: 'All categories' }));
-    expect(screen.getByRole('link', { name: /Apple Gift Card/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Apple Gift Card/ })).toBeInTheDocument();
+  });
+
+  it('falls back to initials when a provider logo fails and disables unavailable brands', async () => {
+    const unavailable = { ...steam, name: 'Unavailable Steam', isTradingEligible: false, imageUrl: 'https://images.example.com/broken.png' };
+    mockCatalogApi([apple, unavailable]);
+    renderTrade();
+
+    const appleLogo = await screen.findByRole('img', { name: 'Apple Gift Card logo' });
+    fireEvent.error(appleLogo);
+    expect(screen.getByRole('img', { name: 'Apple Gift Card logo' })).toHaveTextContent('AG');
+    const card = screen.getByRole('article', { name: 'Unavailable Steam, unavailable' });
+    expect(card).toHaveTextContent('Currently unavailable for trading');
+    expect(screen.queryByRole('link', { name: /Unavailable Steam/ })).not.toBeInTheDocument();
+  });
+
+  it('shows an honest empty state instead of hard-coded fallback brands', async () => {
+    mockCatalogApi([]);
+    renderTrade();
+    expect(await screen.findByRole('heading', { name: 'No matching brands' })).toBeInTheDocument();
+    expect(screen.queryByText('Apple Gift Card')).not.toBeInTheDocument();
   });
 
   it('uses the returned transaction outcome instead of assuming every trade is pending', () => {
@@ -211,37 +283,5 @@ describe('gift-card trade workflow', () => {
     expect(screen.getByText('Trade approved')).toBeInTheDocument();
     expect(screen.queryByText('Pending operations review')).not.toBeInTheDocument();
     expect(screen.getByText('Successful')).toBeInTheDocument();
-  });
-});
-
-
-describe('default gift-card presentation', () => {
-  it('shows useful defaults without inventing rates and opens their live-quote form', async () => {
-    const user = userEvent.setup();
-    fetchMock
-      .mockResolvedValueOnce(apiResponse([]))
-      .mockResolvedValueOnce(apiResponse({ error: { message: 'Not found' } }, 404))
-      .mockResolvedValueOnce(apiResponse({ brandId: 'apple', amountUsd: 10, ratePerDollar: 1500, payoutKobo: 1_500_000 }));
-    renderTrade();
-
-    expect(await screen.findByRole('link', { name: /Apple Gift Card/ })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Steam Gift Card/ })).toBeInTheDocument();
-    expect(screen.getAllByText('Live rate at quote')).toHaveLength(2);
-
-    await user.click(screen.getByRole('link', { name: /Apple Gift Card/ }));
-    expect(await screen.findByRole('heading', { name: 'Card details' })).toBeInTheDocument();
-    expect(screen.getByText('Live rate at quote')).toBeInTheDocument();
-    expect(screen.getByText('This card accepts $10 – $500, inclusive.')).toBeInTheDocument();
-    expect(fetchMock.mock.calls[1][0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple');
-
-    await user.type(screen.getByRole('spinbutton', { name: 'Card value (USD)' }), '10');
-    await user.upload(screen.getByLabelText('Front card image'), new File(['front'], 'front.jpg', { type: 'image/jpeg' }));
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-
-    expect(await screen.findByRole('heading', { name: 'Review trade' })).toBeInTheDocument();
-    expect(await screen.findByText('₦15,000.00')).toBeInTheDocument();
-    const quoteRequest = fetchMock.mock.calls[2] as [string, RequestInit];
-    expect(quoteRequest[0]).toBe('https://api.danirukexchange.com/api/v1/trade/quote');
-    expect(JSON.parse(String(quoteRequest[1].body))).toEqual({ brandId: 'apple', amountUsd: 10 });
   });
 });

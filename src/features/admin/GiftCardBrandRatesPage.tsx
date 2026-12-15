@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Download, Plus, RefreshCw, Search } from 'lucide-react';
 import {
   Button,
   EmptyState,
@@ -6,19 +7,30 @@ import {
   Loading,
   Modal,
   PageHeader,
+  SelectField,
   SummaryRow,
   TextField,
 } from '@/components/ui';
+import { GiftCardLogo } from '@/components/GiftCardLogo';
 import {
-  calculateGiftCardRate,
-  createAdminGiftCardBrand,
   deleteAdminGiftCardBrand,
-  getAdminGiftCardBrands,
-  updateAdminGiftCardBrandRate,
+  getAdminGiftCardCatalog,
+  getAdminGiftCardCatalogImport,
+  getAdminGiftCardCategories,
+  getAdminGiftCardRegions,
+  importAdminGiftCardCatalog,
+  updateAdminGiftCardBrand,
+  updateAdminGiftCardCategory,
+  updateAdminGiftCardRegion,
   type AdminGiftCardBrand,
+  type AdminGiftCardCatalogFilters,
+  type GiftCardCatalogImport,
+  type UpdateAdminGiftCardBrandInput,
 } from '@/data/admin';
+import type { GiftCardCategory, GiftCardRegion } from '@/data/types';
 import { useAsync } from '@/hooks/useAsync';
 import { AdminGate } from './AdminGate';
+import { GiftCardBrandForm } from './GiftCardBrandForm';
 
 const rateFormatter = new Intl.NumberFormat('en-NG', {
   style: 'currency',
@@ -26,293 +38,75 @@ const rateFormatter = new Intl.NumberFormat('en-NG', {
   maximumFractionDigits: 0,
 });
 
-function formatRate(rate: number): string {
-  return `${rateFormatter.format(rate)}/$`;
+function formatRate(rate: number | null): string {
+  return rate === null ? 'Not set' : `${rateFormatter.format(rate)}/$`;
 }
 
-interface RateErrors {
-  base?: string;
-  markup?: string;
-  reason?: string;
-  form?: string;
+async function loadMetadata() {
+  const [categories, regions] = await Promise.all([
+    getAdminGiftCardCategories(),
+    getAdminGiftCardRegions(),
+  ]);
+  return { categories, regions };
 }
 
-function RateEditor({
-  brand,
-  onClose,
-  onSaved,
-}: {
-  brand: AdminGiftCardBrand;
-  onClose: () => void;
-  onSaved: (brand: AdminGiftCardBrand) => void;
-}) {
-  const [baseRate, setBaseRate] = useState(String(brand.baseRatePerDollar));
-  const [markup, setMarkup] = useState(brand.markupPercentage);
-  const [reason, setReason] = useState('');
-  const [errors, setErrors] = useState<RateErrors>({});
-  const [saving, setSaving] = useState(false);
-  const parsedBase = /^\d+$/.test(baseRate) ? Number(baseRate) : Number.NaN;
-  const preview = calculateGiftCardRate(parsedBase, markup);
+function CatalogImport({ onCompleted }: { onCompleted: () => Promise<void> }) {
+  const [currentImport, setCurrentImport] = useState<GiftCardCatalogImport | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const active = currentImport?.status === 'pending' || currentImport?.status === 'running';
+  const completed = currentImport?.status === 'completed' || currentImport?.status === 'successful';
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    const nextErrors: RateErrors = {};
-    if (!Number.isInteger(parsedBase) || parsedBase < 1 || parsedBase > 1_000_000) {
-      nextErrors.base = 'Enter a whole Naira rate from 1 to 1,000,000.';
-    }
-    if (calculateGiftCardRate(1, markup) === null) {
-      nextErrors.markup = 'Enter a percentage from 0 to 100 with at most two decimal places.';
-    }
-    if (reason.length > 500) nextErrors.reason = 'Keep the reason to 500 characters or fewer.';
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+  useEffect(() => {
+    if (!currentImport) return;
+    if (currentImport.status === 'completed' || currentImport.status === 'successful') {
+      void onCompleted();
       return;
     }
+    if (currentImport.status === 'failed') return;
+    const timeout = window.setTimeout(() => {
+      getAdminGiftCardCatalogImport(currentImport.id)
+        .then(setCurrentImport)
+        .catch((caught) => setError(caught instanceof Error ? caught.message : 'Import status could not be loaded.'));
+    }, 2500);
+    return () => window.clearTimeout(timeout);
+  }, [currentImport, onCompleted]);
 
-    setSaving(true);
-    setErrors({});
+  const start = async () => {
+    setStarting(true);
+    setError(null);
     try {
-      const trimmedReason = reason.trim();
-      const updated = await updateAdminGiftCardBrandRate(brand.id, {
-        baseRatePerDollar: parsedBase,
-        markupPercentage: markup,
-        ...(trimmedReason ? { reason: trimmedReason } : {}),
-      });
-      onSaved(updated);
-    } catch (error) {
-      setErrors({ form: error instanceof Error ? error.message : 'Something went wrong.' });
+      setCurrentImport(await importAdminGiftCardCatalog());
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Catalog import could not be started.');
     } finally {
-      setSaving(false);
+      setStarting(false);
     }
   };
 
   return (
-    <Modal title={`Update ${brand.name} rate`} onClose={onClose} closeDisabled={saving}>
-      <form onSubmit={(event) => void save(event)} noValidate>
-        <TextField
-          label="Base rate (NGN per USD)"
-          inputMode="numeric"
-          value={baseRate}
-          error={errors.base}
-          hint="Whole Naira amount before markup."
-          onChange={(event) => {
-            setBaseRate(event.target.value);
-            setErrors((current) => ({ ...current, base: undefined, form: undefined }));
-          }}
-        />
-        <TextField
-          label="Markup percentage"
-          inputMode="decimal"
-          value={markup}
-          error={errors.markup}
-          hint="From 0 to 100, with up to two decimal places."
-          onChange={(event) => {
-            setMarkup(event.target.value);
-            setErrors((current) => ({ ...current, markup: undefined, form: undefined }));
-          }}
-        />
-        <TextField
-          label="Reason (optional)"
-          value={reason}
-          error={errors.reason}
-          maxLength={500}
-          placeholder="For example, weekly rate review"
-          onChange={(event) => {
-            setReason(event.target.value);
-            setErrors((current) => ({ ...current, reason: undefined, form: undefined }));
-          }}
-        />
-        <section className="admin-rate-preview" aria-label="New customer rate" aria-live="polite">
-          <span>New customer rate</span>
-          <strong>{preview === null ? 'Enter a valid rate' : formatRate(preview)}</strong>
-          <p>This applies to new quotes. Existing submissions keep their frozen payout.</p>
-        </section>
-        {errors.form && <p className="form-error" role="alert">{errors.form}</p>}
-        <div className="modal__actions">
-          <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={saving}>Save rate</Button>
+    <section className="admin-import" aria-labelledby="catalog-import-heading">
+      <div className="admin-import__copy">
+        <span className="admin-import__icon"><Download size={21} aria-hidden="true" /></span>
+        <div>
+          <h2 id="catalog-import-heading">Provider catalog</h2>
+          <p>Import predefined categories, brands, logos, denominations, countries, and currencies. Your existing admin settings are preserved.</p>
         </div>
-      </form>
-    </Modal>
-  );
-}
-
-interface BrandErrors extends RateErrors {
-  name?: string;
-  category?: string;
-  min?: string;
-  max?: string;
-}
-
-function BrandCreator({
-  onClose,
-  onSaved,
-}: {
-  onClose: () => void;
-  onSaved: (brand: AdminGiftCardBrand) => void;
-}) {
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState('');
-  const [baseRate, setBaseRate] = useState('');
-  const [markup, setMarkup] = useState('0.00');
-  const [minUsd, setMinUsd] = useState('');
-  const [maxUsd, setMaxUsd] = useState('');
-  const [isActive, setIsActive] = useState(true);
-  const [reason, setReason] = useState('');
-  const [errors, setErrors] = useState<BrandErrors>({});
-  const [saving, setSaving] = useState(false);
-  const parsedBase = /^\d+$/.test(baseRate) ? Number(baseRate) : Number.NaN;
-  const parsedMin = /^\d+$/.test(minUsd) ? Number(minUsd) : Number.NaN;
-  const parsedMax = /^\d+$/.test(maxUsd) ? Number(maxUsd) : Number.NaN;
-  const preview = calculateGiftCardRate(parsedBase, markup);
-
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
-    const nextErrors: BrandErrors = {};
-    if (!name.trim()) nextErrors.name = 'Enter the gift-card brand name.';
-    if (name.length > 100) nextErrors.name = 'Keep the brand name to 100 characters or fewer.';
-    if (!category.trim()) nextErrors.category = 'Enter a category.';
-    if (category.length > 100) nextErrors.category = 'Keep the category to 100 characters or fewer.';
-    if (!Number.isInteger(parsedBase) || parsedBase < 1 || parsedBase > 1_000_000) {
-      nextErrors.base = 'Enter a whole Naira rate from 1 to 1,000,000.';
-    }
-    if (calculateGiftCardRate(1, markup) === null) {
-      nextErrors.markup = 'Enter a percentage from 0 to 100 with at most two decimal places.';
-    }
-    if (!Number.isInteger(parsedMin) || parsedMin < 1 || parsedMin > 1_000_000) {
-      nextErrors.min = 'Enter a whole USD amount from 1 to 1,000,000.';
-    }
-    if (!Number.isInteger(parsedMax) || parsedMax < 1 || parsedMax > 1_000_000) {
-      nextErrors.max = 'Enter a whole USD amount from 1 to 1,000,000.';
-    } else if (Number.isInteger(parsedMin) && parsedMax < parsedMin) {
-      nextErrors.max = 'Maximum card value must be at least the minimum.';
-    }
-    if (reason.length > 500) nextErrors.reason = 'Keep the reason to 500 characters or fewer.';
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      return;
-    }
-
-    setSaving(true);
-    setErrors({});
-    try {
-      const trimmedReason = reason.trim();
-      const created = await createAdminGiftCardBrand({
-        name: name.trim(),
-        category: category.trim(),
-        baseRatePerDollar: parsedBase,
-        markupPercentage: markup,
-        minUsd: parsedMin,
-        maxUsd: parsedMax,
-        isActive,
-        ...(trimmedReason ? { reason: trimmedReason } : {}),
-      });
-      onSaved(created);
-    } catch (error) {
-      setErrors({ form: error instanceof Error ? error.message : 'Something went wrong.' });
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <Modal title="Add gift-card brand" onClose={onClose} closeDisabled={saving}>
-      <form onSubmit={(event) => void save(event)} noValidate>
-        <div className="form-grid form-grid--2">
-          <TextField
-            label="Brand name"
-            value={name}
-            error={errors.name}
-            maxLength={100}
-            placeholder="For example, Razer Gold"
-            onChange={(event) => {
-              setName(event.target.value);
-              setErrors((current) => ({ ...current, name: undefined, form: undefined }));
-            }}
-          />
-          <TextField
-            label="Category"
-            value={category}
-            error={errors.category}
-            maxLength={100}
-            placeholder="For example, Gaming"
-            onChange={(event) => {
-              setCategory(event.target.value);
-              setErrors((current) => ({ ...current, category: undefined, form: undefined }));
-            }}
-          />
+      </div>
+      <Button variant="secondary" loading={starting} disabled={active} onClick={() => void start()}>
+        <RefreshCw size={16} aria-hidden="true" />
+        {active ? 'Import in progress' : currentImport ? 'Import again' : 'Import gift cards'}
+      </Button>
+      {currentImport && (
+        <div className={`admin-import__status admin-import__status--${currentImport.status}`} role="status">
+          <strong>{completed ? 'Import completed' : currentImport.status === 'failed' ? 'Import failed' : 'Importing provider catalog…'}</strong>
+          <span>{currentImport.totalBrands ?? '—'} brands found · {currentImport.createdBrands ?? '—'} added · {currentImport.updatedBrands ?? '—'} updated · {currentImport.skippedBrands ?? '—'} skipped</span>
+          <small>{currentImport.categoriesCount ?? '—'} categories · {currentImport.regionsCount ?? '—'} countries. New imports stay inactive until you review pricing and availability.</small>
+          {currentImport.errorMessage && <span className="form-error">{currentImport.errorMessage}</span>}
         </div>
-        <TextField
-          label="Base rate (NGN per USD)"
-          inputMode="numeric"
-          value={baseRate}
-          error={errors.base}
-          hint="Whole Naira amount before markup."
-          onChange={(event) => {
-            setBaseRate(event.target.value);
-            setErrors((current) => ({ ...current, base: undefined, form: undefined }));
-          }}
-        />
-        <TextField
-          label="Markup percentage"
-          inputMode="decimal"
-          value={markup}
-          error={errors.markup}
-          hint="From 0 to 100, with up to two decimal places."
-          onChange={(event) => {
-            setMarkup(event.target.value);
-            setErrors((current) => ({ ...current, markup: undefined, form: undefined }));
-          }}
-        />
-        <div className="form-grid form-grid--2">
-          <TextField
-            label="Minimum card value (USD)"
-            inputMode="numeric"
-            value={minUsd}
-            error={errors.min}
-            onChange={(event) => {
-              setMinUsd(event.target.value);
-              setErrors((current) => ({ ...current, min: undefined, form: undefined }));
-            }}
-          />
-          <TextField
-            label="Maximum card value (USD)"
-            inputMode="numeric"
-            value={maxUsd}
-            error={errors.max}
-            onChange={(event) => {
-              setMaxUsd(event.target.value);
-              setErrors((current) => ({ ...current, max: undefined, form: undefined }));
-            }}
-          />
-        </div>
-        <label className="admin-brand-active">
-          <input type="checkbox" checked={isActive} onChange={(event) => setIsActive(event.target.checked)} />
-          <span><strong>Active in customer catalogue</strong><small>Customers can select this brand for new quotes.</small></span>
-        </label>
-        <TextField
-          label="Reason (optional)"
-          value={reason}
-          error={errors.reason}
-          maxLength={500}
-          placeholder="For example, new supplier"
-          onChange={(event) => {
-            setReason(event.target.value);
-            setErrors((current) => ({ ...current, reason: undefined, form: undefined }));
-          }}
-        />
-        <section className="admin-rate-preview" aria-label="New customer rate" aria-live="polite">
-          <span>Customer rate</span>
-          <strong>{preview === null ? 'Enter a valid rate' : formatRate(preview)}</strong>
-          <p>The server generates the brand ID and applies this rate to new quotes.</p>
-        </section>
-        {errors.form && <p className="form-error" role="alert">{errors.form}</p>}
-        <div className="modal__actions">
-          <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button>
-          <Button type="submit" loading={saving}>Create brand</Button>
-        </div>
-      </form>
-    </Modal>
+      )}
+      {error && <p className="form-error" role="alert">{error} <button className="admin-text-button" onClick={() => setError(null)}>Dismiss</button></p>}
+    </section>
   );
 }
 
@@ -347,19 +141,8 @@ function BrandDeleteConfirmation({
   return (
     <Modal title={`Delete ${brand.name}?`} onClose={onClose} closeDisabled={deleting}>
       <form onSubmit={(event) => void remove(event)}>
-        <p className="admin-delete-warning">
-          This removes the brand from the customer catalogue. Existing submissions, transactions, rate history, and audit records are preserved.
-        </p>
-        <TextField
-          label="Reason (optional)"
-          value={reason}
-          maxLength={500}
-          placeholder="For example, supplier no longer available"
-          onChange={(event) => {
-            setReason(event.target.value);
-            setError(null);
-          }}
-        />
+        <p className="admin-delete-warning">This removes the brand from the customer catalog. Existing submissions, transactions, rate history, and audit records are preserved.</p>
+        <TextField label="Reason (optional)" value={reason} maxLength={500} placeholder="For example, supplier no longer available" onChange={(event) => { setReason(event.target.value); setError(null); }} />
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="modal__actions">
           <Button type="button" variant="ghost" disabled={deleting} onClick={onClose}>Cancel</Button>
@@ -370,109 +153,250 @@ function BrandDeleteConfirmation({
   );
 }
 
-function BrandRates({ onNotice }: { onNotice: (message: string) => void }) {
-  const state = useAsync(getAdminGiftCardBrands);
-  const [creating, setCreating] = useState(false);
-  const [editing, setEditing] = useState<AdminGiftCardBrand | null>(null);
-  const [deleting, setDeleting] = useState<AdminGiftCardBrand | null>(null);
-  const addButton = <Button onClick={() => setCreating(true)}>Add gift-card brand</Button>;
+type ActivationTarget =
+  | { kind: 'category'; item: GiftCardCategory }
+  | { kind: 'region'; item: GiftCardRegion };
 
-  if (state.loading && !state.data) return <Loading label="Loading gift-card brands…" />;
-  if (state.error || !state.data) {
-    return (
-      <ErrorState
-        title="Couldn't load gift-card brands"
-        message={state.error ?? 'Please try again.'}
-        onRetry={state.reload}
-      />
-    );
-  }
+function ActivationEditor({ target, onClose, onSaved }: { target: ActivationTarget; onClose: () => void; onSaved: () => void }) {
+  const [reason, setReason] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const nextActive = !target.item.isActive;
+  const label = target.kind === 'category' ? 'category' : 'country';
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      const trimmedReason = reason.trim();
+      if (target.kind === 'category') await updateAdminGiftCardCategory(target.item.id, nextActive, trimmedReason || undefined);
+      else await updateAdminGiftCardRegion(target.item.id, nextActive, trimmedReason || undefined);
+      onSaved();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <>
-      {state.data.length === 0 ? (
-        <EmptyState
-          title="No gift-card brands"
-          message="Add the first brand to make it available for customer quotes."
-          action={addButton}
-        />
-      ) : (
-        <>
-          <div className="admin-brand-toolbar">{addButton}</div>
-          <section className="admin-rate-grid" aria-label="Gift-card brand rates">
-            {state.data.map((brand) => (
-              <article className="card admin-rate-card" key={brand.id} aria-label={brand.name}>
-                <header className="admin-rate-card__header">
-                  <div><h2>{brand.name}</h2><p>{brand.category}</p></div>
-                  <span className={`admin-brand-status ${brand.isActive ? 'admin-brand-status--active' : ''}`}>
-                    {brand.isActive ? 'Active' : 'Inactive'}
-                  </span>
-                </header>
-                <SummaryRow label="Base rate" value={formatRate(brand.baseRatePerDollar)} />
-                <SummaryRow label="Markup" value={`${brand.markupPercentage}%`} />
-                <SummaryRow label="Customer rate" value={<span className="admin-rate-card__customer">{formatRate(brand.ratePerDollar)}</span>} />
-                <SummaryRow label="Accepted value" value={`$${brand.minUsd} – $${brand.maxUsd}`} />
-                <div className="admin-rate-card__actions">
-                  <Button variant="secondary" full onClick={() => setEditing(brand)}>Edit {brand.name} rate</Button>
-                  <Button variant="danger" aria-label={`Delete brand: ${brand.name}`} onClick={() => setDeleting(brand)}>Delete brand</Button>
-                </div>
-              </article>
-            ))}
-          </section>
-        </>
-      )}
-      {creating && (
-        <BrandCreator
-          onClose={() => setCreating(false)}
-          onSaved={(created) => {
-            setCreating(false);
-            onNotice(`${created.name} added.`);
-            void state.reload();
-          }}
-        />
-      )}
-      {editing && (
-        <RateEditor
-          brand={editing}
-          onClose={() => setEditing(null)}
-          onSaved={(updated) => {
-            setEditing(null);
-            onNotice(`${updated.name} rate updated.`);
-            void state.reload();
-          }}
-        />
-      )}
-      {deleting && (
-        <BrandDeleteConfirmation
-          brand={deleting}
-          onClose={() => setDeleting(null)}
-          onDeleted={(deleted) => {
-            setDeleting(null);
-            onNotice(`${deleted.name} deleted.`);
-            void state.reload();
-          }}
-        />
-      )}
-    </>
+    <Modal title={`${nextActive ? 'Activate' : 'Deactivate'} ${target.item.name}?`} onClose={onClose} closeDisabled={saving}>
+      <form onSubmit={(event) => void save(event)}>
+        <p className="admin-activation-impact">
+          {target.kind === 'category'
+            ? nextActive ? 'Its active brands can reappear in the customer catalog. Individual brand settings remain unchanged.' : 'The entire category will be hidden from customers, including its featured brands.'
+            : nextActive ? 'Brands mapped to this country can become eligible for trading again.' : 'This country will be removed from public availability. Brands without another active country cannot be traded.'}
+        </p>
+        <TextField label={`Reason for ${label} change (optional)`} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} />
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <div className="modal__actions">
+          <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant={nextActive ? 'primary' : 'danger'} loading={saving}>{nextActive ? 'Activate' : 'Deactivate'} {label}</Button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
 export function AdminGiftCardBrandRatesPage() {
+  const [filters, setFilters] = useState<AdminGiftCardCatalogFilters>({ page: 1, perPage: 100 });
+  const [search, setSearch] = useState('');
+  const [tab, setTab] = useState<'brands' | 'categories' | 'regions'>('brands');
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<AdminGiftCardBrand | null>(null);
+  const [deleting, setDeleting] = useState<AdminGiftCardBrand | null>(null);
+  const [activation, setActivation] = useState<ActivationTarget | null>(null);
+  const [busyBrand, setBusyBrand] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const catalog = useAsync(() => getAdminGiftCardCatalog(filters), JSON.stringify(filters));
+  const metadata = useAsync(loadMetadata);
+  const filterKey = JSON.stringify(filters);
+
+  const reloadCatalog = catalog.reload;
+  const reloadMetadata = metadata.reload;
+  const reloadAll = useCallback(async () => {
+    await Promise.all([reloadCatalog(), reloadMetadata()]);
+  }, [reloadCatalog, reloadMetadata]);
+
+  const updateFilter = (next: Partial<AdminGiftCardCatalogFilters>) => {
+    setFilters((current) => ({ ...current, ...next, page: next.page ?? 1 }));
+  };
+
+  const quickUpdate = async (brand: AdminGiftCardBrand, input: UpdateAdminGiftCardBrandInput, message: string) => {
+    if (input.isActive === true && brand.baseRatePerDollar === 1) {
+      setNotice(null);
+      setActionError(`Set a real buying rate for ${brand.name} before activating it.`);
+      return;
+    }
+    setBusyBrand(brand.id);
+    setActionError(null);
+    setNotice(null);
+    try {
+      await updateAdminGiftCardBrand(brand.id, input);
+      setNotice(message);
+      await reloadAll();
+    } catch (caught) {
+      setActionError(caught instanceof Error ? caught.message : 'Brand could not be updated.');
+    } finally {
+      setBusyBrand(null);
+    }
+  };
+
+  const saved = (brand: AdminGiftCardBrand, created: boolean) => {
+    setCreating(false);
+    setEditing(null);
+    setActionError(null);
+    setNotice(created ? `${brand.name} added.` : `${brand.name} updated.`);
+    void reloadAll();
+  };
+
+  const brands = catalog.data?.data ?? [];
+  const categories = metadata.data?.categories ?? [];
+  const regions = metadata.data?.regions ?? [];
+  const currencies = Array.from(new Set(['USD', 'CAD', 'GBP', 'EUR', ...brands.flatMap((brand) => brand.currencies)]));
 
   return (
     <AdminGate>
-      <main className="admin-page">
+      <main className="admin-page admin-catalog-page">
         <PageHeader
           eyebrow="Operations"
-          title="Gift-card brands"
-          description="Add brands, set customer rates and card limits, or remove brands from the customer catalogue."
+          title="Gift-card catalog"
+          description="Import provider brands, control pricing and availability, and choose what customers see on their dashboard."
+          action={<Button disabled={!metadata.data} onClick={() => setCreating(true)}><Plus size={17} aria-hidden="true" />Add gift-card brand</Button>}
         />
-        <aside className="admin-rates-note">
-          Base rates and markup are visible only to admins. Rate changes do not change existing submissions.
-        </aside>
+        <aside className="admin-rates-note">Imported brands start inactive with trading disabled. Review buying and selling prices, countries, and currencies before making them available.</aside>
         {notice && <p className="admin-rate-success" role="status">{notice}</p>}
-        <BrandRates onNotice={setNotice} />
+        {actionError && <p className="form-error admin-catalog-error" role="alert">{actionError}</p>}
+
+        <div className="admin-catalog-tabs" role="tablist" aria-label="Catalog management">
+          <button role="tab" aria-selected={tab === 'brands'} onClick={() => setTab('brands')}>Brands</button>
+          <button role="tab" aria-selected={tab === 'categories'} onClick={() => setTab('categories')}>Categories</button>
+          <button role="tab" aria-selected={tab === 'regions'} onClick={() => setTab('regions')}>Countries & currencies</button>
+        </div>
+
+        {tab === 'brands' && (
+          <div role="tabpanel" className="admin-catalog-panel">
+            <CatalogImport onCompleted={reloadAll} />
+            <form className="admin-catalog-filters" aria-label="Filter gift-card brands" onSubmit={(event) => { event.preventDefault(); updateFilter({ search: search.trim() || undefined }); }}>
+              <TextField label="Search catalog" type="search" value={search} placeholder="Brand, category, or provider code" onChange={(event) => setSearch(event.target.value)} />
+              <SelectField label="Category" value={filters.category ?? ''} onChange={(event) => updateFilter({ category: event.target.value || undefined })}>
+                <option value="">All categories</option>
+                {categories.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              </SelectField>
+              <SelectField label="Country" value={filters.country ?? ''} onChange={(event) => updateFilter({ country: event.target.value || undefined })}>
+                <option value="">All countries</option>
+                {regions.map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
+              </SelectField>
+              <SelectField label="Currency" value={filters.currency ?? ''} onChange={(event) => updateFilter({ currency: event.target.value || undefined })}>
+                <option value="">All currencies</option>
+                {currencies.map((item) => <option value={item} key={item}>{item}</option>)}
+              </SelectField>
+              <SelectField label="Availability" value={filters.status ?? ''} onChange={(event) => updateFilter({ status: (event.target.value || undefined) as AdminGiftCardCatalogFilters['status'] })}>
+                <option value="">All statuses</option>
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="trading">Trading eligible</option>
+                <option value="trading-disabled">Trading disabled</option>
+              </SelectField>
+              <SelectField label="Homepage" value={filters.featured === undefined ? '' : String(filters.featured)} onChange={(event) => updateFilter({ featured: event.target.value === '' ? undefined : event.target.value === 'true' })}>
+                <option value="">Featured and standard</option>
+                <option value="true">Featured only</option>
+                <option value="false">Not featured</option>
+              </SelectField>
+              <div className="admin-catalog-filter-actions">
+                <Button type="submit" variant="secondary"><Search size={16} aria-hidden="true" />Apply search</Button>
+                <Button type="button" variant="ghost" onClick={() => { setSearch(''); setFilters({ page: 1, perPage: 100 }); }}>Clear filters</Button>
+              </div>
+            </form>
+
+            {catalog.loading && !catalog.data ? <Loading label="Loading gift-card catalog…" /> : catalog.error || !catalog.data ? (
+              <ErrorState title="Couldn't load gift-card catalog" message={catalog.error ?? 'Please try again.'} onRetry={catalog.reload} />
+            ) : brands.length === 0 ? (
+              <EmptyState title="No matching gift-card brands" message={filterKey === JSON.stringify({ page: 1, perPage: 100 }) ? 'Import the provider catalog or add a brand manually to get started.' : 'Change or clear the filters to see more brands.'} action={<Button onClick={() => setCreating(true)}>Add gift-card brand</Button>} />
+            ) : (
+              <>
+                <div className="admin-catalog-results"><span>{catalog.data.meta.total} brands</span><span>Page {catalog.data.meta.current_page} of {catalog.data.meta.last_page}</span></div>
+                <section className="admin-rate-grid" aria-label="Gift-card brand catalog">
+                  {brands.map((brand) => (
+                    <article className="card admin-rate-card" key={brand.id} aria-label={brand.name}>
+                      <header className="admin-rate-card__header">
+                        <div className="admin-brand-identity"><GiftCardLogo brand={brand} /><div><h2>{brand.name}</h2><p>{brand.category}</p></div></div>
+                        <span className={`admin-brand-status ${brand.isActive ? 'admin-brand-status--active' : ''}`}>{brand.isActive ? 'Active' : 'Inactive'}</span>
+                      </header>
+                      <div className="admin-brand-badges">
+                        {brand.baseRatePerDollar === 1 && <span className="needs-setup">Needs setup</span>}
+                        <span className={brand.isTradingEligible ? 'is-ready' : ''}>{brand.isTradingEligible ? 'Trading ready' : 'Not tradable'}</span>
+                        {brand.isFeatured && <span className="is-featured">Featured · {brand.featuredSortOrder}</span>}
+                      </div>
+                      <div className="admin-brand-pricing">
+                        <SummaryRow label="Buying rate" value={<span className="admin-rate-card__customer">{formatRate(brand.buyingRatePerDollar)}</span>} />
+                        <SummaryRow label="Selling rate" value={formatRate(brand.sellingRatePerDollar)} />
+                        <SummaryRow label="Accepted value" value={`$${brand.minUsd} – $${brand.maxUsd}`} />
+                      </div>
+                      <p className="admin-brand-availability"><strong>{brand.currencies.join(', ') || 'No currencies'}</strong><span>{brand.countries.length ? brand.countries.map((country) => country.name).join(', ') : 'No countries assigned'}</span></p>
+                      <div className="admin-brand-switches" aria-label={`${brand.name} quick controls`}>
+                        <label title={!brand.isActive && brand.baseRatePerDollar === 1 ? 'Set a real buying rate before activating this brand.' : undefined}><input type="checkbox" aria-label={`Active: ${brand.name}`} checked={brand.isActive} disabled={busyBrand === brand.id || (!brand.isActive && brand.baseRatePerDollar === 1)} onChange={(event) => void quickUpdate(brand, { isActive: event.target.checked }, `${brand.name} ${event.target.checked ? 'activated' : 'deactivated'}.`)} /><span>Active</span></label>
+                        <label><input type="checkbox" aria-label={`Trading: ${brand.name}`} checked={brand.isTradingEnabled} disabled={busyBrand === brand.id} onChange={(event) => void quickUpdate(brand, { isTradingEnabled: event.target.checked }, `${brand.name} trading ${event.target.checked ? 'enabled' : 'disabled'}.`)} /><span>Trading</span></label>
+                        <label><input type="checkbox" aria-label={`Featured: ${brand.name}`} checked={brand.isFeatured} disabled={busyBrand === brand.id} onChange={(event) => void quickUpdate(brand, { isFeatured: event.target.checked }, `${brand.name} ${event.target.checked ? 'added to' : 'removed from'} the homepage.`)} /><span>Featured</span></label>
+                      </div>
+                      <div className="admin-rate-card__actions">
+                        <Button variant="secondary" full onClick={() => setEditing(brand)}>Edit {brand.name}</Button>
+                        <Button variant="ghost" aria-label={`Delete brand: ${brand.name}`} onClick={() => setDeleting(brand)}>Delete brand</Button>
+                      </div>
+                    </article>
+                  ))}
+                </section>
+                {catalog.data.meta.last_page > 1 && (
+                  <nav className="admin-pagination" aria-label="Catalog pages">
+                    <Button variant="secondary" disabled={catalog.data.meta.current_page <= 1 || catalog.loading} onClick={() => updateFilter({ page: catalog.data!.meta.current_page - 1 })}>Previous</Button>
+                    <span>Page {catalog.data.meta.current_page} of {catalog.data.meta.last_page}</span>
+                    <Button variant="secondary" disabled={catalog.data.meta.current_page >= catalog.data.meta.last_page || catalog.loading} onClick={() => updateFilter({ page: catalog.data!.meta.current_page + 1 })}>Next</Button>
+                  </nav>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {tab === 'categories' && (
+          <section className="admin-catalog-panel" role="tabpanel" aria-label="Category availability">
+            <div className="admin-panel-heading"><div><h2>Category availability</h2><p>Deactivating a category hides all its brands without changing their individual settings.</p></div></div>
+            {metadata.loading && !metadata.data ? <Loading label="Loading categories…" /> : metadata.error ? <ErrorState title="Couldn't load categories" message={metadata.error} onRetry={metadata.reload} /> : (
+              <div className="admin-availability-grid">
+                {categories.map((category) => (
+                  <article className="card admin-availability-card" key={category.id}>
+                    <div><span className={`admin-brand-status ${category.isActive ? 'admin-brand-status--active' : ''}`}>{category.isActive ? 'Active' : 'Inactive'}</span><h3>{category.name}</h3><p>{category.brandCount} brands</p></div>
+                    <Button variant={category.isActive ? 'secondary' : 'primary'} aria-label={`${category.isActive ? 'Deactivate' : 'Activate'} category: ${category.name}`} onClick={() => setActivation({ kind: 'category', item: category })}>{category.isActive ? 'Deactivate' : 'Activate'} category</Button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {tab === 'regions' && (
+          <section className="admin-catalog-panel" role="tabpanel" aria-label="Country availability">
+            <div className="admin-panel-heading"><div><h2>Countries & currencies</h2><p>Control active countries here. Assign countries and currency codes to each brand through its edit form.</p></div></div>
+            {metadata.loading && !metadata.data ? <Loading label="Loading countries…" /> : metadata.error ? <ErrorState title="Couldn't load countries" message={metadata.error} onRetry={metadata.reload} /> : (
+              <div className="admin-availability-grid">
+                {regions.map((region) => (
+                  <article className="card admin-availability-card" key={region.id}>
+                    <div><span className={`admin-brand-status ${region.isActive ? 'admin-brand-status--active' : ''}`}>{region.isActive ? 'Active' : 'Inactive'}</span><h3>{region.name}</h3><p>{region.brandCount} mapped brands</p></div>
+                    <Button variant={region.isActive ? 'secondary' : 'primary'} aria-label={`${region.isActive ? 'Deactivate' : 'Activate'} country: ${region.name}`} onClick={() => setActivation({ kind: 'region', item: region })}>{region.isActive ? 'Deactivate' : 'Activate'} country</Button>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {(creating || editing) && metadata.data && (
+          <GiftCardBrandForm brand={editing ?? undefined} categories={categories} regions={regions} onClose={() => { setCreating(false); setEditing(null); }} onSaved={(brand) => saved(brand, creating)} />
+        )}
+        {deleting && <BrandDeleteConfirmation brand={deleting} onClose={() => setDeleting(null)} onDeleted={(brand) => { setDeleting(null); setNotice(`${brand.name} deleted.`); void reloadAll(); }} />}
+        {activation && <ActivationEditor target={activation} onClose={() => setActivation(null)} onSaved={() => { setNotice(`${activation.item.name} ${activation.item.isActive ? 'deactivated' : 'activated'}.`); setActivation(null); void reloadAll(); }} />}
       </main>
     </AdminGate>
   );

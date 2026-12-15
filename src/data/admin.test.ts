@@ -3,6 +3,10 @@ import {
   createAdminGiftCardBrand,
   deleteAdminGiftCardBrand,
   getAdminGiftCardBrands,
+  getAdminGiftCardCatalog,
+  getAdminGiftCardCatalogImport,
+  getAdminGiftCardCategories,
+  getAdminGiftCardRegions,
   getAdminKycSubmission,
   getAdminKycSubmissions,
   getAdminStats,
@@ -13,7 +17,11 @@ import {
   getCompleteAdminUsers,
   reviewAdminKycSubmission,
   reviewAdminTradeSubmission,
+  importAdminGiftCardCatalog,
+  updateAdminGiftCardBrand,
   updateAdminGiftCardBrandRate,
+  updateAdminGiftCardCategory,
+  updateAdminGiftCardRegion,
   type AdminGiftCardBrand,
   type AdminUserRow,
 } from '@/data/admin';
@@ -65,7 +73,25 @@ const brand: AdminGiftCardBrand = {
   ratePerDollar: 945,
   minUsd: 25,
   maxUsd: 500,
+  categoryId: 'tech',
+  imageUrl: 'https://images.example.com/apple.png',
+  imageFallback: 'AG',
+  buyingRatePerDollar: 945,
+  sellingRatePerDollar: 1100,
+  countries: [{ id: '2', name: 'United States', imageUrl: null }],
+  currencies: ['USD'],
   isActive: true,
+  isTradingEnabled: true,
+  isTradingEligible: true,
+  isFeatured: true,
+  featuredSortOrder: 1,
+  providerBrandCode: 'APPLE_US',
+  providerCurrency: 'USD',
+  variablePrice: true,
+  providerMinPriceInCents: 1000,
+  providerMaxPriceInCents: 50000,
+  allowedPricesInCents: [],
+  lastSyncedAt: '2026-12-15T10:00:00.000Z',
 };
 
 function adminUser(id: string): AdminUserRow {
@@ -177,17 +203,96 @@ describe('admin API adapter', () => {
     );
   });
 
+  it('filters the paginated catalog and patches complete brand settings', async () => {
+    const page = { data: [brand], meta: { current_page: 2, last_page: 3, per_page: 20, total: 41 } };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(apiResponse(page))
+      .mockResolvedValueOnce(apiResponse(brand));
+
+    await expect(getAdminGiftCardCatalog({
+      page: 2,
+      perPage: 20,
+      search: 'amazon',
+      category: 'shopping',
+      country: '2',
+      currency: 'USD',
+      featured: true,
+      status: 'active',
+    })).resolves.toEqual(page);
+    await updateAdminGiftCardBrand('apple/us', {
+      categoryId: 'shopping',
+      sellingRatePerDollar: 1000,
+      isTradingEnabled: false,
+      isFeatured: true,
+      featuredSortOrder: 2,
+      imageUrl: null,
+      countryIds: ['2'],
+      currencies: ['USD', 'CAD'],
+      reason: 'Catalog review',
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.danirukexchange.com/api/v1/admin/gift-card-catalog?page=2&perPage=20&search=amazon&category=shopping&country=2&currency=USD&featured=true&status=active');
+    expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://api.danirukexchange.com/api/v1/admin/gift-card-brands/apple%2Fus', expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({
+        categoryId: 'shopping',
+        sellingRatePerDollar: 1000,
+        isTradingEnabled: false,
+        isFeatured: true,
+        featuredSortOrder: 2,
+        imageUrl: null,
+        countryIds: ['2'],
+        currencies: ['USD', 'CAD'],
+        reason: 'Catalog review',
+      }),
+    }));
+  });
+
+  it('loads and updates category and country availability', async () => {
+    const category = { id: 'gaming', name: 'Gaming', isActive: true, sortOrder: 20, brandCount: 4 };
+    const region = { id: '2', name: 'United States', imageUrl: null, isActive: true, brandCount: 8 };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(apiResponse([category]))
+      .mockResolvedValueOnce(apiResponse([region]))
+      .mockResolvedValueOnce(apiResponse({ ...category, isActive: false }))
+      .mockResolvedValueOnce(apiResponse({ ...region, isActive: false }));
+
+    await expect(getAdminGiftCardCategories()).resolves.toEqual([category]);
+    await expect(getAdminGiftCardRegions()).resolves.toEqual([region]);
+    await updateAdminGiftCardCategory('gaming/us', false, 'Unavailable');
+    await updateAdminGiftCardRegion('2', false);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(3, 'https://api.danirukexchange.com/api/v1/admin/gift-card-categories/gaming%2Fus', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ isActive: false, reason: 'Unavailable' }) }));
+    expect(fetchMock).toHaveBeenNthCalledWith(4, 'https://api.danirukexchange.com/api/v1/admin/gift-card-regions/2', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ isActive: false }) }));
+  });
+
+  it('starts and polls provider catalog imports with encoded import IDs', async () => {
+    const currentImport = { id: 'imp_1', status: 'pending', totalBrands: 0, createdBrands: 0, updatedBrands: 0, skippedBrands: 0, categoriesCount: 0, regionsCount: 0 };
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(apiResponse(currentImport, 202))
+      .mockResolvedValueOnce(apiResponse({ ...currentImport, status: 'successful', totalBrands: 120 }));
+
+    await expect(importAdminGiftCardCatalog()).resolves.toEqual(currentImport);
+    await expect(getAdminGiftCardCatalogImport('imp/1')).resolves.toMatchObject({ status: 'successful', totalBrands: 120 });
+    expect(fetchMock).toHaveBeenNthCalledWith(1, 'https://api.danirukexchange.com/api/v1/admin/gift-card-catalog/import', expect.objectContaining({ method: 'POST' }));
+    expect(fetchMock).toHaveBeenNthCalledWith(2, 'https://api.danirukexchange.com/api/v1/admin/gift-card-catalog/imports/imp%2F1', expect.objectContaining({ method: 'GET' }));
+  });
+
   it('creates brands and deletes them with optional audit reasons', async () => {
     const created: AdminGiftCardBrand = {
+      ...brand,
       id: 'razer-gold',
       name: 'Razer Gold',
       category: 'Gaming',
+      categoryId: 'gaming',
       baseRatePerDollar: 800,
       markupPercentage: '12.50',
       ratePerDollar: 900,
+      buyingRatePerDollar: 900,
       minUsd: 10,
       maxUsd: 1000,
-      isActive: true,
+      imageUrl: null,
+      imageFallback: 'RG',
     };
     const fetchMock = vi.spyOn(globalThis, 'fetch')
       .mockResolvedValueOnce(apiResponse(created, 201))

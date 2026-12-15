@@ -1,9 +1,9 @@
-import type { GiftCardBrand } from '@/data/types';
+import type { GiftCardCatalogBrand } from '@/data/types';
 
 export interface TradeReviewState {
-  brand: GiftCardBrand;
+  brand: GiftCardCatalogBrand;
   amountUsd: number;
-  region: 'US' | 'CA' | 'GB';
+  region: string;
   cardCode?: string;
   frontImage: File;
   backImage?: File;

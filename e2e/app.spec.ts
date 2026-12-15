@@ -103,6 +103,7 @@ test('a restored session renders live API resources on the dashboard', async ({ 
       '/api/v1/transactions': [{ id: 'txn_e2e', type: 'trade', title: 'Apple Gift Card', amountKobo: 7125000, currency: 'NGN', status: 'successful', reference: 'DNR-284910', createdAt: new Date().toISOString() }],
       '/api/v1/notifications': [],
       '/api/v1/notifications/unread-count': { count: 0 },
+      '/api/v1/trade/catalog/featured': [],
       '/api/v1/services': [{ id: 'airtime', name: 'Airtime' }, { id: 'data', name: 'Data' }],
     };
     const body = resources[path];
@@ -141,7 +142,9 @@ test('wallet spacing and dark-theme selection states remain clear', async ({ pag
       '/api/v1/transactions': [transaction],
       '/api/v1/transactions/txn_theme': transaction,
       '/api/v1/notifications/unread-count': { count: 0 },
-      '/api/v1/trade/brands': [{ id: 'apple', name: 'Apple Gift Card', category: 'Shopping', ratePerDollar: 1425, minUsd: 10, maxUsd: 500 }],
+      '/api/v1/trade/catalog': { data: [{ id: 'apple', name: 'Apple Gift Card', category: 'Shopping', categoryId: 'shopping', imageUrl: null, imageFallback: 'AG', ratePerDollar: 1425, buyingRatePerDollar: 1425, sellingRatePerDollar: null, minUsd: 10, maxUsd: 500, countries: [{ id: '2', name: 'United States', imageUrl: null }], currencies: ['USD'], isActive: true, isTradingEnabled: true, isTradingEligible: true, isFeatured: false, featuredSortOrder: 0 }], meta: { current_page: 1, last_page: 1, per_page: 12, total: 1 } },
+      '/api/v1/trade/categories': [{ id: 'shopping', name: 'Shopping', isActive: true, sortOrder: 1, brandCount: 1 }],
+      '/api/v1/trade/regions': [{ id: '2', name: 'United States', imageUrl: null, isActive: true, brandCount: 1 }],
     };
     const body = resources[path];
     await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
@@ -262,15 +265,16 @@ test('how-it-works navigation opens the standalone page', async ({ page }) => {
 
 
 test('trade review presents the server quote on a readable dark panel', async ({ page }) => {
-  const brand = { id: 'apple', name: 'Apple Gift Card', category: 'Shopping', ratePerDollar: 1425, minUsd: 10, maxUsd: 500 };
+  const brand = { id: 'apple', name: 'Apple Gift Card', category: 'Shopping', categoryId: 'shopping', imageUrl: null, imageFallback: 'AG', ratePerDollar: 1425, buyingRatePerDollar: 1425, sellingRatePerDollar: null, minUsd: 10, maxUsd: 500, countries: [{ id: '2', name: 'United States', imageUrl: null }], currencies: ['USD'], isActive: true, isTradingEnabled: true, isTradingEligible: true, isFeatured: false, featuredSortOrder: 0 };
   await page.addInitScript(() => localStorage.setItem('daniruk.session', 'review-token'));
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     const resources: Record<string, unknown> = {
       '/api/v1/auth/me': { user: { id: 'usr_review', fullName: 'Adebayo Okafor', email: 'adebayo@example.com', avatarInitials: 'AO', referralCode: 'ADEBAYO', role: 'user' } },
       '/api/v1/notifications/unread-count': { count: 0 },
-      '/api/v1/trade/brands': [brand],
-      '/api/v1/trade/brands/apple': brand,
+      '/api/v1/trade/catalog': { data: [brand], meta: { current_page: 1, last_page: 1, per_page: 50, total: 1 } },
+      '/api/v1/trade/categories': [{ id: 'shopping', name: 'Shopping', isActive: true, sortOrder: 1, brandCount: 1 }],
+      '/api/v1/trade/regions': [{ id: '2', name: 'United States', imageUrl: null, isActive: true, brandCount: 1 }],
       '/api/v1/trade/quote': { brandId: 'apple', amountUsd: 100, ratePerDollar: 1425, payoutKobo: 14250000 },
     };
     const body = resources[path];
@@ -350,14 +354,15 @@ test('admin card and identity images load with the admin bearer token', async ({
 });
 
 
-test('admins can create, update, and delete gift-card brands with refreshed server data', async ({ page }) => {
+test('admins can import, create, fully edit, and delete gift-card brands with refreshed server data', async ({ page }) => {
   const admin = { id: 'usr_admin', fullName: 'Admin User', email: 'admin@example.com', avatarInitials: 'AU', referralCode: 'ADMIN', role: 'admin' };
-  const apple = { id: 'apple', name: 'Apple Gift Card', category: 'Tech', baseRatePerDollar: 917, markupPercentage: '0.00', ratePerDollar: 917, minUsd: 25, maxUsd: 500, isActive: true };
-  const razer = { id: 'razer-gold', name: 'Razer Gold', category: 'Gaming', baseRatePerDollar: 800, markupPercentage: '12.50', ratePerDollar: 900, minUsd: 10, maxUsd: 1000, isActive: true };
+  const apple = { id: 'apple', name: 'Apple Gift Card', category: 'Tech', categoryId: 'tech', imageUrl: null, imageFallback: 'AG', baseRatePerDollar: 917, markupPercentage: '0.00', ratePerDollar: 917, buyingRatePerDollar: 917, sellingRatePerDollar: 1100, minUsd: 25, maxUsd: 500, countries: [{ id: '2', name: 'United States', imageUrl: null }], currencies: ['USD'], isActive: true, isTradingEnabled: true, isTradingEligible: true, isFeatured: false, featuredSortOrder: 0, providerBrandCode: 'APPLE_US', providerCurrency: 'USD', variablePrice: true, providerMinPriceInCents: 2500, providerMaxPriceInCents: 50000, allowedPricesInCents: [] };
+  const razer = { ...apple, id: 'razer-gold', name: 'Razer Gold', category: 'Gaming', categoryId: 'gaming', imageFallback: 'RG', baseRatePerDollar: 800, markupPercentage: '12.50', ratePerDollar: 900, buyingRatePerDollar: 900, minUsd: 10, maxUsd: 1000 };
   let brands = [apple];
   let listRequests = 0;
   let createBody: unknown;
-  let updateBody: unknown;
+  let rateBody: unknown;
+  let settingsBody: unknown;
   let deleteBody: unknown;
   await page.addInitScript(() => localStorage.setItem('daniruk.session', 'admin-rate-token'));
   await page.route('**/api/v1/**', async (route) => {
@@ -370,8 +375,14 @@ test('admins can create, update, and delete gift-card brands with refreshed serv
       return;
     }
     if (path === '/api/v1/admin/gift-card-brands/apple/rate' && request.method() === 'PUT') {
-      updateBody = request.postDataJSON();
-      brands = brands.map((brand) => brand.id === 'apple' ? { ...brand, baseRatePerDollar: 900, markupPercentage: '5.00', ratePerDollar: 945 } : brand);
+      rateBody = request.postDataJSON();
+      brands = brands.map((brand) => brand.id === 'apple' ? { ...brand, baseRatePerDollar: 900, markupPercentage: '5.00', ratePerDollar: 945, buyingRatePerDollar: 945 } : brand);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(brands.find((brand) => brand.id === 'apple')) });
+      return;
+    }
+    if (path === '/api/v1/admin/gift-card-brands/apple' && request.method() === 'PATCH') {
+      settingsBody = request.postDataJSON();
+      brands = brands.map((brand) => brand.id === 'apple' ? { ...brand, sellingRatePerDollar: 1200, isFeatured: true } : brand);
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(brands.find((brand) => brand.id === 'apple')) });
       return;
     }
@@ -381,14 +392,24 @@ test('admins can create, update, and delete gift-card brands with refreshed serv
       await route.fulfill({ status: 204, body: '' });
       return;
     }
-    if (path === '/api/v1/admin/gift-card-brands' && request.method() === 'GET') {
+    if (path === '/api/v1/admin/gift-card-catalog/import' && request.method() === 'POST') {
+      await route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ id: 'imp_1', status: 'pending', totalBrands: null, createdBrands: null, updatedBrands: null, skippedBrands: null, categoriesCount: null, regionsCount: null }) });
+      return;
+    }
+    if (path === '/api/v1/admin/gift-card-catalog/imports/imp_1') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'imp_1', status: 'completed', totalBrands: 64, createdBrands: 64, updatedBrands: 0, skippedBrands: 0, categoriesCount: 8, regionsCount: 15 }) });
+      return;
+    }
+    if (path === '/api/v1/admin/gift-card-catalog' && request.method() === 'GET') {
       listRequests += 1;
-      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(brands) });
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: brands, meta: { current_page: 1, last_page: 1, per_page: 100, total: brands.length } }) });
       return;
     }
     const resources: Record<string, unknown> = {
       '/api/v1/auth/me': { user: admin },
       '/api/v1/notifications/unread-count': { count: 0 },
+      '/api/v1/admin/gift-card-categories': [{ id: 'tech', name: 'Tech', isActive: true, sortOrder: 1, brandCount: 1 }, { id: 'gaming', name: 'Gaming', isActive: true, sortOrder: 2, brandCount: 0 }],
+      '/api/v1/admin/gift-card-regions': [{ id: '2', name: 'United States', imageUrl: null, isActive: true, brandCount: 1 }],
     };
     const body = resources[path];
     await route.fulfill({ status: body === undefined ? 404 : 200, contentType: 'application/json', body: JSON.stringify(body ?? { error: { message: 'Unavailable' } }) });
@@ -400,32 +421,33 @@ test('admins can create, update, and delete gift-card brands with refreshed serv
   await page.getByRole('button', { name: 'Add gift-card brand' }).click();
   const createDialog = page.getByRole('dialog', { name: 'Add gift-card brand' });
   await createDialog.getByLabel('Brand name').fill('Razer Gold');
-  await createDialog.getByLabel('Category').fill('Gaming');
-  await createDialog.getByLabel('Base rate (NGN per USD)').fill('800');
+  await createDialog.getByLabel('Category', { exact: true }).fill('Gaming');
+  await createDialog.getByLabel('Base buying rate (NGN per USD)').fill('800');
   await createDialog.getByLabel('Markup percentage').fill('12.50');
   await createDialog.getByLabel('Minimum card value (USD)').fill('10');
   await createDialog.getByLabel('Maximum card value (USD)').fill('1000');
-  await expect(createDialog.getByRole('checkbox', { name: /Active in customer catalogue/ })).toBeChecked();
+  await createDialog.getByRole('checkbox', { name: 'United States' }).check();
   await expect(createDialog.getByRole('region', { name: 'New customer rate' })).toContainText('₦900/$');
   await createDialog.getByLabel('Reason (optional)').fill('New supplier');
   await createDialog.getByRole('button', { name: 'Create brand' }).click();
   const razerCard = page.getByRole('article', { name: 'Razer Gold' });
   await expect(razerCard).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Razer Gold added.');
-  expect(listRequests).toBe(2);
-  expect(createBody).toEqual({ name: 'Razer Gold', category: 'Gaming', baseRatePerDollar: 800, markupPercentage: '12.50', minUsd: 10, maxUsd: 1000, isActive: true, reason: 'New supplier' });
+  expect(createBody).toEqual({ name: 'Razer Gold', category: 'Gaming', baseRatePerDollar: 800, markupPercentage: '12.50', sellingRatePerDollar: null, minUsd: 10, maxUsd: 1000, imageUrl: null, isActive: true, isTradingEnabled: true, isFeatured: false, featuredSortOrder: 0, countryIds: ['2'], currencies: ['USD'], reason: 'New supplier' });
 
-  await appleCard.getByRole('button', { name: 'Edit Apple Gift Card rate' }).click();
-  const editDialog = page.getByRole('dialog', { name: 'Update Apple Gift Card rate' });
-  await editDialog.getByLabel('Base rate (NGN per USD)').fill('900');
+  await appleCard.getByRole('button', { name: 'Edit Apple Gift Card' }).click();
+  const editDialog = page.getByRole('dialog', { name: 'Edit Apple Gift Card' });
+  await editDialog.getByLabel('Base buying rate (NGN per USD)').fill('900');
   await editDialog.getByLabel('Markup percentage').fill('5.00');
+  await editDialog.getByLabel('Selling rate (NGN per USD, optional)').fill('1200');
+  await editDialog.getByRole('checkbox', { name: /Feature on the customer dashboard/ }).check();
   await expect(editDialog.getByRole('region', { name: 'New customer rate' })).toContainText('₦945/$');
-  await editDialog.getByLabel('Reason (optional)').fill('Weekly rate review');
-  await editDialog.getByRole('button', { name: 'Save rate' }).click();
-  await expect(page.getByRole('status')).toContainText('Apple Gift Card rate updated.');
+  await editDialog.getByLabel('Reason (optional)').fill('Weekly catalog review');
+  await editDialog.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByRole('status')).toContainText('Apple Gift Card updated.');
   await expect(appleCard.locator('.admin-rate-card__customer')).toHaveText('₦945/$');
-  expect(listRequests).toBe(3);
-  expect(updateBody).toEqual({ baseRatePerDollar: 900, markupPercentage: '5.00', reason: 'Weekly rate review' });
+  expect(rateBody).toEqual({ baseRatePerDollar: 900, markupPercentage: '5.00', reason: 'Weekly catalog review' });
+  expect(settingsBody).toEqual({ sellingRatePerDollar: 1200, isFeatured: true, reason: 'Weekly catalog review' });
 
   await razerCard.getByRole('button', { name: 'Delete brand: Razer Gold' }).click();
   const deleteDialog = page.getByRole('dialog', { name: 'Delete Razer Gold?' });
@@ -433,8 +455,12 @@ test('admins can create, update, and delete gift-card brands with refreshed serv
   await deleteDialog.getByRole('button', { name: 'Delete brand' }).click();
   await expect(page.getByRole('status')).toContainText('Razer Gold deleted.');
   await expect(razerCard).toHaveCount(0);
-  expect(listRequests).toBe(4);
   expect(deleteBody).toEqual({ reason: 'Supplier removed' });
+
+  await page.getByRole('button', { name: 'Import gift cards' }).click();
+  await expect(page.getByText('Import completed')).toBeVisible();
+  await expect(page.getByText(/64 brands found · 64 added · 0 updated/)).toBeVisible();
+  expect(listRequests).toBeGreaterThanOrEqual(5);
 
   const accessibility = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])

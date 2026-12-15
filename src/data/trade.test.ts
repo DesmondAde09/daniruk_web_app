@@ -1,5 +1,15 @@
-import { getGiftCardBrand, getGiftCardBrands, getTradeQuote, submitTrade } from '@/data/trade';
-import type { GiftCardBrand, Transaction } from '@/data/types';
+import {
+  getFeaturedGiftCards,
+  getGiftCardBrand,
+  getGiftCardBrands,
+  getGiftCardCatalog,
+  getGiftCardCatalogBrand,
+  getTradeCategories,
+  getTradeQuote,
+  getTradeRegions,
+  submitTrade,
+} from '@/data/trade';
+import type { GiftCardBrand, GiftCardCatalogBrand, Transaction } from '@/data/types';
 
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
@@ -11,6 +21,22 @@ const brand: GiftCardBrand = {
   ratePerDollar: 1425,
   minUsd: 10,
   maxUsd: 500,
+};
+
+const catalogBrand: GiftCardCatalogBrand = {
+  ...brand,
+  categoryId: 'shopping',
+  imageUrl: 'https://images.example.com/apple.png',
+  imageFallback: 'AG',
+  buyingRatePerDollar: 1425,
+  sellingRatePerDollar: 1500,
+  countries: [{ id: '2', name: 'United States', imageUrl: null }],
+  currencies: ['USD'],
+  isActive: true,
+  isTradingEnabled: true,
+  isTradingEligible: true,
+  isFeatured: true,
+  featuredSortOrder: 1,
 };
 
 const transaction: Transaction = {
@@ -103,29 +129,43 @@ describe('trade API adapter', () => {
 });
 
 
-describe('default gift-card catalogue', () => {
-  it('offers no-rate defaults only when the live catalogue is empty', async () => {
-    fetchMock
-      .mockResolvedValueOnce(apiResponse([]))
-      .mockResolvedValueOnce(apiResponse({ error: { message: 'Not found' } }, 404));
+describe('expanded gift-card catalog', () => {
+  it('uses server filters and pagination instead of hard-coded brands', async () => {
+    const page = { data: [catalogBrand], meta: { current_page: 2, last_page: 4, per_page: 20, total: 65 } };
+    fetchMock.mockResolvedValueOnce(apiResponse(page));
 
-    const brands = await getGiftCardBrands();
-    expect(brands.map((item) => item.id)).toEqual(['apple', 'steam']);
-    expect(brands.every((item) => item.ratePerDollar === 0)).toBe(true);
-    await expect(getGiftCardBrand('apple')).resolves.toMatchObject({
-      id: 'apple',
-      name: 'Apple Gift Card',
-      ratePerDollar: 0,
-      minUsd: 10,
-      maxUsd: 500,
-    });
-    expect(request(1)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/brands/apple');
+    await expect(getGiftCardCatalog({ page: 2, perPage: 20, search: 'amazon', category: 'shopping', country: '2', currency: 'USD', trading: 1 })).resolves.toEqual(page);
+    expect(request(0)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/catalog?page=2&perPage=20&search=amazon&category=shopping&country=2&currency=USD&trading=1');
   });
 
-  it('uses the live catalogue whenever it has brands', async () => {
-    fetchMock.mockResolvedValueOnce(apiResponse([brand]));
+  it('loads featured brands and active category and country filters', async () => {
+    const category = { id: 'shopping', name: 'Shopping', isActive: true, sortOrder: 1, brandCount: 1 };
+    const region = { id: '2', name: 'United States', imageUrl: null, isActive: true, brandCount: 1 };
+    fetchMock
+      .mockResolvedValueOnce(apiResponse([catalogBrand]))
+      .mockResolvedValueOnce(apiResponse([category]))
+      .mockResolvedValueOnce(apiResponse([region]));
 
-    await expect(getGiftCardBrands()).resolves.toEqual([brand]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(getFeaturedGiftCards()).resolves.toEqual([catalogBrand]);
+    await expect(getTradeCategories()).resolves.toEqual([category]);
+    await expect(getTradeRegions()).resolves.toEqual([region]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://api.danirukexchange.com/api/v1/trade/catalog/featured',
+      'https://api.danirukexchange.com/api/v1/trade/categories',
+      'https://api.danirukexchange.com/api/v1/trade/regions',
+    ]);
+  });
+
+  it('finds a direct brand on later catalog pages and rejects unknown IDs', async () => {
+    const empty = { data: [], meta: { current_page: 1, last_page: 2, per_page: 50, total: 51 } };
+    fetchMock
+      .mockResolvedValueOnce(apiResponse(empty))
+      .mockResolvedValueOnce(apiResponse({ data: [catalogBrand], meta: { current_page: 2, last_page: 2, per_page: 50, total: 51 } }))
+      .mockResolvedValueOnce(apiResponse({ data: [], meta: { current_page: 1, last_page: 1, per_page: 50, total: 0 } }));
+
+    await expect(getGiftCardCatalogBrand(brand.id)).resolves.toEqual(catalogBrand);
+    await expect(getGiftCardCatalogBrand('missing')).rejects.toThrow('Unknown gift card brand: missing');
+    expect(request(0)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/catalog?page=1&perPage=50');
+    expect(request(1)[0]).toBe('https://api.danirukexchange.com/api/v1/trade/catalog?page=2&perPage=50');
   });
 });

@@ -1,6 +1,15 @@
 import { apiFetch, queryString } from '@/lib/api';
 import { getCompleteTransactions } from '@/data/transactions';
-import type { GiftCardBrand, ID, KycStatus, KycSubmission, TradeSubmission } from '@/data/types';
+import type {
+  GiftCardCatalogBrand,
+  GiftCardCategory,
+  GiftCardRegion,
+  ID,
+  KycStatus,
+  KycSubmission,
+  Paginated,
+  TradeSubmission,
+} from '@/data/types';
 
 export interface AdminUserRow {
   id: ID;
@@ -45,10 +54,16 @@ export async function getCompleteAdminUsers(): Promise<AdminUserRow[]> {
   }
 }
 
-export interface AdminGiftCardBrand extends GiftCardBrand {
+export interface AdminGiftCardBrand extends GiftCardCatalogBrand {
   baseRatePerDollar: number;
   markupPercentage: string;
-  isActive: boolean;
+  providerBrandCode: string | null;
+  providerCurrency: string | null;
+  variablePrice: boolean | null;
+  providerMinPriceInCents: number | null;
+  providerMaxPriceInCents: number | null;
+  allowedPricesInCents: number[];
+  lastSyncedAt?: string;
 }
 
 export interface AdminGiftCardRateInput {
@@ -63,10 +78,72 @@ export interface CreateAdminGiftCardBrandInput extends AdminGiftCardRateInput {
   minUsd: number;
   maxUsd: number;
   isActive?: boolean;
+  sellingRatePerDollar?: number | null;
+  isTradingEnabled?: boolean;
+  isFeatured?: boolean;
+  featuredSortOrder?: number;
+  imageUrl?: string | null;
+  countryIds?: ID[];
+  currencies?: string[];
+}
+
+export type UpdateAdminGiftCardBrandInput = Partial<Omit<CreateAdminGiftCardBrandInput, 'category'>> & {
+  categoryId?: ID;
+};
+
+export interface AdminGiftCardCatalogFilters {
+  page?: number;
+  perPage?: number;
+  search?: string;
+  category?: ID;
+  country?: ID;
+  currency?: string;
+  featured?: boolean;
+  status?: 'active' | 'inactive' | 'trading' | 'trading-disabled';
+}
+
+export interface GiftCardCatalogImport {
+  id: ID;
+  status: 'pending' | 'running' | 'completed' | 'successful' | 'failed';
+  totalBrands: number | null;
+  createdBrands: number | null;
+  updatedBrands: number | null;
+  skippedBrands: number | null;
+  categoriesCount: number | null;
+  regionsCount: number | null;
+  errorMessage?: string;
+  startedAt?: string;
+  finishedAt?: string;
+}
+
+export function getAdminGiftCardCatalog(
+  filters: AdminGiftCardCatalogFilters = {},
+): Promise<Paginated<AdminGiftCardBrand>> {
+  return apiFetch<Paginated<AdminGiftCardBrand>>(
+    `/admin/gift-card-catalog${queryString({ ...filters })}`,
+  );
 }
 
 export function getAdminGiftCardBrands(): Promise<AdminGiftCardBrand[]> {
   return apiFetch<AdminGiftCardBrand[]>('/admin/gift-card-brands');
+}
+
+export function getAdminGiftCardCategories(): Promise<GiftCardCategory[]> {
+  return apiFetch<GiftCardCategory[]>('/admin/gift-card-categories');
+}
+
+export function getAdminGiftCardRegions(): Promise<GiftCardRegion[]> {
+  return apiFetch<GiftCardRegion[]>('/admin/gift-card-regions');
+}
+
+export function importAdminGiftCardCatalog(): Promise<GiftCardCatalogImport> {
+  return apiFetch<GiftCardCatalogImport>('/admin/gift-card-catalog/import', { method: 'POST' });
+}
+
+export function getAdminGiftCardCatalogImport(id: ID): Promise<GiftCardCatalogImport> {
+  return apiFetch<GiftCardCatalogImport>(
+    `/admin/gift-card-catalog/imports/${encodeURIComponent(id)}`,
+  );
 }
 
 export function createAdminGiftCardBrand(
@@ -76,6 +153,38 @@ export function createAdminGiftCardBrand(
     method: 'POST',
     body: input,
   });
+}
+
+export function updateAdminGiftCardBrand(
+  id: ID,
+  input: UpdateAdminGiftCardBrandInput,
+): Promise<AdminGiftCardBrand> {
+  return apiFetch<AdminGiftCardBrand>(
+    `/admin/gift-card-brands/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: input },
+  );
+}
+
+export function updateAdminGiftCardCategory(
+  id: ID,
+  isActive: boolean,
+  reason?: string,
+): Promise<GiftCardCategory> {
+  return apiFetch<GiftCardCategory>(
+    `/admin/gift-card-categories/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: { isActive, ...(reason ? { reason } : {}) } },
+  );
+}
+
+export function updateAdminGiftCardRegion(
+  id: ID,
+  isActive: boolean,
+  reason?: string,
+): Promise<GiftCardRegion> {
+  return apiFetch<GiftCardRegion>(
+    `/admin/gift-card-regions/${encodeURIComponent(id)}`,
+    { method: 'PATCH', body: { isActive, ...(reason ? { reason } : {}) } },
+  );
 }
 
 export function updateAdminGiftCardBrandRate(

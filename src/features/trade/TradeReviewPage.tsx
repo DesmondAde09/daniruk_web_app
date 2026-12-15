@@ -6,12 +6,6 @@ import { useAsync } from '@/hooks/useAsync';
 import { formatNaira } from '@/lib/format';
 import type { TradeReviewState } from './tradeState';
 
-const REGION_LABELS = {
-  US: 'United States — USD',
-  CA: 'Canada — USD',
-  GB: 'United Kingdom — USD',
-};
-
 function isReviewState(value: unknown): value is TradeReviewState {
   if (!value || typeof value !== 'object') return false;
   const state = value as Partial<TradeReviewState>;
@@ -75,7 +69,7 @@ export function TradeReviewPage() {
           </section>
           <section className="card trade-review-summary" aria-label="Trade summary">
             <SummaryRow label="Brand" value={quoteState.data.details.brand.name} />
-            <SummaryRow label="Card country" value={REGION_LABELS[quoteState.data.details.region]} />
+            <SummaryRow label="Card country" value={quoteState.data.details.region} />
             <SummaryRow label="Card value" value={`$${quoteState.data.quote.amountUsd.toFixed(2)}`} />
             <SummaryRow label="Card code" value={quoteState.data.details.cardCode ?? 'Not provided'} />
             <SummaryRow label="Card photos" value={quoteState.data.details.backImage ? 'Front & back attached' : 'Front attached'} />

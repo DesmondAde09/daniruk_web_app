@@ -1,5 +1,10 @@
 .trade-page { display: grid; gap: 24px; }
-.trade-search { max-width: 620px; }
+.trade-search { display: flex; align-items: flex-start; gap: 10px; max-width: 720px; }
+.trade-search .field { flex: 1; }
+.trade-search > .button { min-height: 52px; margin-top: 25px; padding-inline: 17px; }
+.trade-filter-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)) minmax(220px, 1fr); align-items: start; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); }
+.trade-trading-filter { display: flex; align-items: center; gap: 10px; min-height: 52px; margin-top: 25px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--subtle); font-size: 12px; font-weight: 700; cursor: pointer; }
+.trade-trading-filter input { accent-color: var(--gold-bright); }
 .trade-brand-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 16px; }
 .trade-brand-card { display: grid; gap: 16px; min-width: 0; padding: 22px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); box-shadow: var(--shadow); }
 .trade-brand-card:hover { border-color: var(--gold); }
@@ -9,10 +14,17 @@
 .trade-brand-card p { margin: 4px 0 0; font-size: 13px; }
 .trade-brand-card__rate { color: var(--gold); font-weight: 800; }
 .trade-brand-card__range { color: var(--muted); font-size: 12px; }
+.trade-brand-card--disabled { box-shadow: none; opacity: .76; }
+.trade-brand-card__unavailable { width: max-content; max-width: 100%; padding: 6px 9px; border-radius: 8px; background: #2d261b; color: #dfb5ac; font-size: 11px; font-weight: 700; }
+.trade-brand-card__disclaimer { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.trade-pagination { display: flex; align-items: center; justify-content: center; gap: 18px; color: var(--muted); font-size: 12px; }
 .trade-details { max-width: 720px; }
 .trade-selected-brand { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .trade-selected-brand h2 { margin: 0 0 5px; font-size: 20px; }
 .trade-selected-brand p { margin: 0; }
+.trade-selected-brand__identity { display: flex; align-items: center; gap: 12px; }
+.trade-selected-brand__unavailable { grid-column: 1 / -1; padding: 10px 12px; border-radius: 9px; background: #321b18; color: var(--error); font-size: 12px; }
+.trade-selected-brand__disclaimer { grid-column: 1 / -1; color: var(--muted); font-size: 11px; line-height: 1.55; }
 .trade-selected-brand__rate { color: var(--gold); font-weight: 800; white-space: nowrap; }
 @media (max-width: 600px) {
   .trade-page { gap: 18px; }
@@ -42,6 +54,9 @@
 .trade-review-summary { padding-top: 10px; padding-bottom: 10px; }
 @media (max-width: 600px) {
   .trade-regions, .trade-file-grid { grid-template-columns: 1fr; }
+  .trade-filter-bar { grid-template-columns: 1fr; }
+  .trade-trading-filter { margin-top: 0; }
+  .trade-search > .button { padding-inline: 14px; }
 }
 .trade-success { max-width: 640px; justify-items: center; margin-inline: auto; padding-block: 32px; text-align: center; }
 .trade-success__icon { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; background: var(--gold-pale); color: var(--gold); }
@@ -52,6 +67,7 @@
 .trade-success__record { width: 100%; padding-top: 10px; padding-bottom: 10px; text-align: left; }
 .trade-success__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .trade-categories { display: flex; flex-wrap: wrap; gap: 8px; }
-.trade-categories button { min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--body); font-size: 12px; font-weight: 700; }
+.trade-categories button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--body); font-size: 12px; font-weight: 700; }
+.trade-categories button span { display: grid; place-items: center; min-width: 19px; height: 19px; padding-inline: 4px; border-radius: 999px; background: var(--subtle); font-size: 9px; }
 .trade-categories button:hover { border-color: var(--gold); color: var(--ink); }
 .trade-categories button[aria-pressed='true'] { border-color: var(--gold-bright); background: var(--gold-bright); color: #111006; }

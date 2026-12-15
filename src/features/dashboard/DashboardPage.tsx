@@ -22,6 +22,8 @@ import { getCompleteTransactions } from '@/data/transactions';
 import { getServices, withUpcomingFlights } from '@/data/services';
 import { getWallet } from '@/data/wallet';
 import { SecureNote, TransactionRow } from '@/components/ui';
+import { GiftCardLogo } from '@/components/GiftCardLogo';
+import { getFeaturedGiftCards } from '@/data/trade';
 import './dashboard.css';
 
 const serviceIcons = {
@@ -44,6 +46,7 @@ export function DashboardPage() {
   const wallet = useAsync(getWallet);
   const transactions = useAsync(() => getCompleteTransactions());
   const services = useAsync(getServices);
+  const featured = useAsync(getFeaturedGiftCards);
   const firstName = user?.fullName.trim().split(/\s+/)[0] || 'there';
   const availableServices = withUpcomingFlights(services.data ?? []);
 
@@ -94,6 +97,40 @@ export function DashboardPage() {
         <span><strong>Turn gift cards into cash</strong><small>Check live rates and start a trade</small></span>
         <span className="dashboard-trade__cta">Start a trade <ArrowRight size={17} aria-hidden="true" /></span>
       </Link>
+
+      {(featured.loading || featured.error || Boolean(featured.data?.length)) && (
+        <section className="dashboard-section dashboard-featured" aria-labelledby="featured-heading">
+          <div className="dashboard-section__heading">
+            <div><span className="eyebrow">Selected for you</span><h2 id="featured-heading">Featured gift cards</h2></div>
+            <Link to="/app/trade">View all <ArrowRight size={15} aria-hidden="true" /></Link>
+          </div>
+          {featured.loading ? (
+            <p className="dashboard-muted" role="status">Loading featured gift cards…</p>
+          ) : featured.error ? (
+            <p className="dashboard-muted" role="alert">Featured gift cards could not be loaded. <button onClick={() => void featured.reload()}>Try again</button></p>
+          ) : (
+            <div className="dashboard-featured__grid">
+              {featured.data?.map((brand) => {
+                const content = (
+                  <>
+                    <GiftCardLogo brand={brand} />
+                    <span className="dashboard-featured__copy"><strong>{brand.name}</strong><small>{brand.category} · {brand.currencies.join(', ')}</small></span>
+                    <span className={brand.isTradingEligible ? 'dashboard-featured__rate' : 'dashboard-featured__unavailable'}>
+                      {brand.isTradingEligible ? brand.buyingRatePerDollar > 0 ? `₦${brand.buyingRatePerDollar.toLocaleString('en-NG')}/$` : 'Live rate at quote' : 'Currently unavailable'}
+                    </span>
+                    {brand.disclaimer && <small className="dashboard-featured__disclaimer">{brand.disclaimer}</small>}
+                  </>
+                );
+                return brand.isTradingEligible ? (
+                  <Link className="dashboard-featured__card" to={`/app/trade/${encodeURIComponent(brand.id)}`} key={brand.id}>{content}</Link>
+                ) : (
+                  <article className="dashboard-featured__card dashboard-featured__card--disabled" aria-label={`${brand.name}, unavailable`} key={brand.id}>{content}</article>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       <section className="dashboard-section" aria-label="Everyday services">
         <div className="dashboard-section__heading">

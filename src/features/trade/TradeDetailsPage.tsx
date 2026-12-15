@@ -1,21 +1,16 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, ErrorState, Loading, PageHeader, TextField } from '@/components/ui';
-import { getGiftCardBrand } from '@/data/trade';
-import type { GiftCardBrand } from '@/data/types';
+import { GiftCardLogo } from '@/components/GiftCardLogo';
+import { getGiftCardCatalogBrand } from '@/data/trade';
+import type { GiftCardCatalogBrand } from '@/data/types';
 import { useAsync } from '@/hooks/useAsync';
 import { ImageFileField } from './ImageFileField';
 import type { TradeReviewState } from './tradeState';
 
-const REGIONS = [
-  { code: 'US', label: 'United States — USD' },
-  { code: 'CA', label: 'Canada — USD' },
-  { code: 'GB', label: 'United Kingdom — USD' },
-] as const;
-
 export function TradeDetailsPage() {
   const { brandId = '' } = useParams();
-  const brand = useAsync(() => getGiftCardBrand(brandId), brandId);
+  const brand = useAsync(() => getGiftCardCatalogBrand(brandId), brandId);
 
   return (
     <main className="trade-page trade-details">
@@ -31,9 +26,9 @@ export function TradeDetailsPage() {
   );
 }
 
-function DetailsForm({ brand }: { brand: GiftCardBrand }) {
+function DetailsForm({ brand }: { brand: GiftCardCatalogBrand }) {
   const navigate = useNavigate();
-  const [region, setRegion] = useState<TradeReviewState['region']>('US');
+  const [region, setRegion] = useState<TradeReviewState['region']>(brand.countries[0]?.name ?? '');
   const [amount, setAmount] = useState('');
   const [cardCode, setCardCode] = useState('');
   const [frontImage, setFrontImage] = useState<File | null>(null);
@@ -42,6 +37,7 @@ function DetailsForm({ brand }: { brand: GiftCardBrand }) {
   const [frontError, setFrontError] = useState<string>();
 
   const continueToReview = () => {
+    if (!brand.isTradingEligible) return;
     const amountUsd = Number(amount);
     const nextAmountError = !amount.trim() || !Number.isFinite(amountUsd) || amountUsd <= 0
       ? 'Card value is required'
@@ -70,25 +66,27 @@ function DetailsForm({ brand }: { brand: GiftCardBrand }) {
   return (
     <>
       <section className="card trade-selected-brand" aria-label="Selected brand">
-        <div><h2>{brand.name}</h2><p>{brand.category}</p></div>
+        <div className="trade-selected-brand__identity"><GiftCardLogo brand={brand} /><div><h2>{brand.name}</h2><p>{brand.category}</p></div></div>
         <span className="trade-selected-brand__rate">
-          {brand.ratePerDollar > 0 ? `₦${brand.ratePerDollar.toLocaleString('en-NG')}/$` : 'Live rate at quote'}
+          {brand.buyingRatePerDollar > 0 ? `₦${brand.buyingRatePerDollar.toLocaleString('en-NG')}/$` : 'Live rate at quote'}
         </span>
         <p className="trade-selected-brand__range">This card accepts ${brand.minUsd} – ${brand.maxUsd}, inclusive.</p>
+        {!brand.isTradingEligible && <p className="trade-selected-brand__unavailable" role="alert">This brand is currently unavailable for new quotes.</p>}
+        {brand.disclaimer && <p className="trade-selected-brand__disclaimer">{brand.disclaimer}</p>}
       </section>
       <form className="card trade-form" onSubmit={(event) => { event.preventDefault(); continueToReview(); }} noValidate>
         <fieldset className="trade-regions">
           <legend>Card country</legend>
-          {REGIONS.map((option) => (
-            <label className="choice" key={option.code}>
+          {brand.countries.map((country) => (
+            <label className="choice" key={country.id}>
               <input
                 type="radio"
                 name="trade-region"
-                value={option.code}
-                checked={region === option.code}
-                onChange={() => setRegion(option.code)}
+                value={country.name}
+                checked={region === country.name}
+                onChange={() => setRegion(country.name)}
               />
-              {option.label}
+              {country.name}
             </label>
           ))}
         </fieldset>
@@ -128,7 +126,7 @@ function DetailsForm({ brand }: { brand: GiftCardBrand }) {
             removeLabel="Remove back card image"
           />
         </div>
-        <Button type="submit" full>Continue</Button>
+        <Button type="submit" full disabled={!brand.isTradingEligible}>{brand.isTradingEligible ? 'Continue' : 'Trading unavailable'}</Button>
       </form>
     </>
   );

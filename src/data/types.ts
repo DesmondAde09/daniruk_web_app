@@ -54,6 +54,51 @@ export interface GiftCardBrand {
   maxUsd: number;
 }
 
+export interface GiftCardCountry {
+  id: ID;
+  name: string;
+  imageUrl: string | null;
+}
+
+export interface GiftCardCategory {
+  id: ID;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+  brandCount: number;
+}
+
+export interface GiftCardRegion extends GiftCardCountry {
+  isActive: boolean;
+  brandCount: number;
+}
+
+export interface GiftCardCatalogBrand extends GiftCardBrand {
+  categoryId: ID | null;
+  imageUrl: string | null;
+  imageFallback: string;
+  buyingRatePerDollar: number;
+  sellingRatePerDollar: number | null;
+  countries: GiftCardCountry[];
+  currencies: string[];
+  isActive: boolean;
+  isTradingEnabled: boolean;
+  isTradingEligible: boolean;
+  isFeatured: boolean;
+  featuredSortOrder: number;
+  disclaimer?: string;
+}
+
+export interface Paginated<T> {
+  data: T[];
+  meta: {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+  };
+}
+
 export interface TradeQuote {
   brandId: ID;
   amountUsd: number;

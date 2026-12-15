@@ -144,6 +144,10 @@ a.transaction-row:hover { background: var(--subtle); }
 .choice:has(input:checked) { border-color: var(--ink); background: var(--gold-pale); box-shadow: 0 0 0 1px var(--ink); }
 .choice input { accent-color: var(--gold-bright); }
 
+.gift-card-logo { display: grid; place-items: center; flex: 0 0 auto; width: 48px; height: 48px; overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--subtle); }
+.gift-card-logo img { width: 100%; height: 100%; padding: 6px; object-fit: contain; }
+.gift-card-logo__fallback { display: grid; place-items: center; width: 100%; height: 100%; background: linear-gradient(145deg, var(--gold-pale), var(--subtle)); color: var(--gold-bright); font-family: 'Manrope', 'DM Sans', sans-serif; font-size: 16px; font-weight: 800; letter-spacing: -.03em; }
+
 @media (min-width: 720px) {
   .form-grid--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

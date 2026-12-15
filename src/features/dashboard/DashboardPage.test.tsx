@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { apiFetch } from '@/lib/api';
-import type { AppNotification, Transaction, Wallet } from '@/data/types';
+import type { AppNotification, GiftCardCatalogBrand, Transaction, Wallet } from '@/data/types';
 import { DashboardPage } from '@/features/dashboard';
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -30,6 +30,35 @@ const transactions: Transaction[] = Array.from({ length: 4 }, (_, index) => ({
   reference: `REF-${index + 1}`,
   createdAt: '2026-12-07T10:00:00.000Z',
 }));
+const featuredBrand: GiftCardCatalogBrand = {
+  id: 'apple',
+  name: 'Apple Gift Card',
+  category: 'Shopping',
+  categoryId: 'shopping',
+  imageUrl: null,
+  imageFallback: 'AG',
+  ratePerDollar: 1425,
+  buyingRatePerDollar: 1425,
+  sellingRatePerDollar: null,
+  minUsd: 10,
+  maxUsd: 500,
+  countries: [{ id: '2', name: 'United States', imageUrl: null }],
+  currencies: ['USD'],
+  isActive: true,
+  isTradingEnabled: true,
+  isTradingEligible: true,
+  isFeatured: true,
+  featuredSortOrder: 1,
+};
+const unavailableBrand: GiftCardCatalogBrand = {
+  ...featuredBrand,
+  id: 'steam',
+  name: 'Steam Gift Card',
+  imageFallback: 'SG',
+  isTradingEligible: false,
+  featuredSortOrder: 2,
+};
+
 const notifications: AppNotification[] = [
   { id: 'n1', title: 'Welcome', body: 'Your account is ready.', read: false, createdAt: '2026-12-07T10:00:00.000Z' },
   { id: 'n2', title: 'Trade update', body: 'Your trade was reviewed.', read: false, createdAt: '2026-12-07T09:00:00.000Z' },
@@ -41,6 +70,7 @@ describe('dashboard', () => {
       if (path === '/wallet') return wallet;
       if (path === '/transactions?page=1&perPage=50') return transactions;
       if (path === '/notifications') return notifications;
+      if (path === '/trade/catalog/featured') return [featuredBrand, unavailableBrand];
       if (path === '/services') return [
         { id: 'airtime', name: 'Airtime' },
         { id: 'electricity', name: 'Electricity' },
@@ -66,6 +96,10 @@ describe('dashboard', () => {
     expect(within(services).queryByRole('link', { name: /Data/ })).not.toBeInTheDocument();
 
     expect(screen.getByRole('link', { name: /Start a trade/ })).toHaveAttribute('href', '/app/trade');
+    const featured = await screen.findByRole('region', { name: 'Featured gift cards' });
+    expect(await within(featured).findByRole('link', { name: /Apple Gift Card/ })).toHaveAttribute('href', '/app/trade/apple');
+    expect(within(featured).getByRole('article', { name: 'Steam Gift Card, unavailable' })).toHaveTextContent('Currently unavailable');
+    expect(within(featured).queryByRole('link', { name: /Steam Gift Card/ })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Refer and earn/ })).toHaveAttribute('href', '/app/referrals');
     expect(screen.getByText('Transaction 1')).toBeInTheDocument();
     expect(screen.getByText('Transaction 3')).toBeInTheDocument();
